@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="color-scheme" content="light dark">
+<title>Wool-Fi</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wool-Fi">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<main id="pair" class="pair" hidden>
+  <img src="/icon.svg" alt="" width="56" height="56">
+  <h1>Kết nối với <span id="pair-hub">máy tính</span></h1>
+  <p id="pair-help">Nhập mã 6 số đang hiện trên máy tính đó.</p>
+  <form id="pair-form">
+    <div id="by-pin"><label for="pin">Mã ghép nối</label>
+    <input id="pin" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000"></div>
+    <div id="by-pw" hidden><label for="pw">Mật khẩu</label>
+    <input id="pw" type="password" autocomplete="current-password" maxlength="100">
+    <label class="remember"><input type="checkbox" id="remember" checked> Ghi nhớ cho lần sau</label></div>
+    <label for="pair-name">Tên thiết bị này</label>
+    <input id="pair-name" maxlength="40" autocomplete="off" required>
+    <p id="pair-error" class="error" role="alert"></p>
+    <button class="primary" id="pair-btn">Kết nối</button>
+    <button type="button" id="pair-switch" class="link" hidden></button>
+  </form>
+</main>
+
+<div id="app" class="app" hidden>
+  <aside class="side">
+    <header class="brand">
+      <img src="/icon.svg" alt="" width="32" height="32">
+      <div class="brand-text">
+        <strong id="hub-name">Wool-Fi</strong>
+        <span id="status" role="status">Đang kết nối…</span>
+      </div>
+      <button id="toggle-connect" class="small" hidden>Thêm thiết bị</button>
+    </header>
+
+    <p id="controlled" class="controlled" hidden><span></span><button id="stop-remote" class="small">Ngắt</button></p>
+    <a id="control" class="control" href="/remote" hidden>Điều khiển máy này</a>
+
+    <a id="away" class="away" hidden>Mở qua Tailscale để dùng cả khi ra ngoài</a>
+    <p id="blocked" class="controlled" hidden>Tường lửa Windows đang chặn Wool-Fi nên thiết bị khác chưa vào được. Bấm Allow trong hộp "Windows Security" đang mở; nếu không thấy, vào Windows Security > Firewall & network protection > Allow an app through firewall.</p>
+    <section id="connect" class="connect" hidden>
+      <img id="qr" alt="Mã QR để kết nối" width="180" height="180">
+      <p id="no-net" hidden>Máy chưa vào mạng Wi‑Fi hoặc LAN nào.</p>
+      <p id="how"></p>
+      <select id="url" aria-label="Địa chỉ kết nối"></select>
+      <p id="tail-line"></p>
+      <div class="pin-row"><span>Mã <b id="pin-show"></b></span><button id="new-pin" class="small">Đổi mã</button></div>
+      <div class="pin-row"><span id="pw-state"></span><span><button id="pw-clear" class="small danger" hidden>Xoá</button> <button id="pw-set" class="small"></button></span></div>
+    </section>
+
+    <nav id="convs" class="convs" aria-label="Thiết bị"></nav>
+
+    <section id="peers-box" class="peers" hidden>
+      <h2>Máy khác trong mạng, bấm để kết nối và điều khiển</h2>
+      <div id="peers"></div>
+    </section>
+
+    <details id="settings" class="settings" hidden>
+      <summary>Cài đặt máy này</summary>
+      <label class="auto"><input type="checkbox" id="set-auto"> Tự chạy cùng Windows</label>
+      <label class="auto"><input type="checkbox" id="set-awake"> Không cho máy ngủ</label>
+      <p id="mac-line"></p>
+    </details>
+
+    <footer class="side-foot">
+      <button id="rename" class="link">Đổi tên thiết bị này</button>
+      <button id="folder" class="link" hidden>Mở thư mục file nhận</button>
+    </footer>
+  </aside>
+
+  <section class="chat">
+    <header class="chat-head">
+      <div><h1 id="conv-name"></h1><p id="conv-sub"></p></div>
+      <label id="auto" class="auto" hidden><input type="checkbox" id="auto-box"> Điều khiển không cần hỏi</label>
+      <button id="kick" class="small danger" hidden>Gỡ thiết bị</button>
+    </header>
+    <div id="list" class="list" tabindex="0" aria-label="Nội dung đã gửi" aria-live="polite"></div>
+    <form id="composer" class="composer">
+      <input type="file" id="file" multiple hidden>
+      <input type="file" id="dir" webkitdirectory hidden>
+      <button type="button" id="attach" class="attach">Gửi file</button>
+      <button type="button" id="attach-dir" hidden>Thư mục</button>
+      <textarea id="text" rows="1" placeholder="Nhập tin nhắn" aria-label="Tin nhắn"></textarea>
+      <button class="primary" id="send">Gửi</button>
+    </form>
+  </section>
+  <div id="drop" class="drop" hidden>Thả file để gửi</div>
+</div>
+
+<div id="toast" class="toast" role="alert" hidden></div>
+
+<dialog id="dialog">
+  <form method="dialog">
+    <p id="dlg-text"></p>
+    <input id="dlg-input" maxlength="100" autocomplete="off">
+    <div class="dlg-actions">
+      <button type="button" id="dlg-cancel">Huỷ</button>
+      <button value="ok" class="primary" id="dlg-ok"></button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/common.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Điều khiển từ xa</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wool-Fi">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="stylesheet" href="/remote.css">
+</head>
+<body>
+<div id="stage" tabindex="0" aria-label="Màn hình máy từ xa">
+  <canvas id="screen"></canvas>
+  <svg id="cursor" width="14" height="14" viewBox="1 0 21 21" hidden><path d="M2 1v17l4.5-4.2 3 6.7 3-1.3-3-6.6H16z" fill="#fff" stroke="#000" stroke-width="2"/></svg>
+</div>
+<textarea id="kbd" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Gõ chữ vào máy từ xa"></textarea>
+
+<div id="osk" class="osk" aria-label="Bàn phím" hidden></div>
+<div id="keys" class="keys" hidden>
+  <button data-keys="Escape">Esc</button>
+  <button data-keys="Tab">Tab</button>
+  <button data-keys="MetaLeft">Windows</button>
+  <button data-keys="AltLeft Tab">Alt+Tab</button>
+  <button data-keys="ControlLeft KeyA">Chọn hết</button>
+  <button data-keys="ControlLeft KeyC">Chép</button>
+  <button data-keys="ControlLeft KeyV">Dán</button>
+  <button data-keys="ControlLeft KeyZ">Hoàn tác</button>
+  <button data-keys="Delete">Delete</button>
+  <button data-keys="AltLeft F4">Đóng cửa sổ</button>
+  <button data-keys="MetaLeft KeyD">Về desktop</button>
+  <button data-keys="ControlLeft ShiftLeft Escape">Task Manager</button>
+  <button data-keys="ArrowLeft">←</button>
+  <button data-keys="ArrowUp">↑</button>
+  <button data-keys="ArrowDown">↓</button>
+  <button data-keys="ArrowRight">→</button>
+</div>
+<div id="bar" class="bar">
+  <button id="exit">Thoát</button>
+  <button id="full">Toàn màn hình</button>
+  <button id="rotate" aria-pressed="false" hidden>Xoay ngang</button>
+  <button id="show-kbd">Bàn phím</button>
+  <button id="show-keys" aria-expanded="false">Phím tắt</button>
+  <button id="sound" aria-pressed="false">Âm thanh</button>
+  <button id="send-file">Gửi file</button>
+  <button id="send-dir" hidden>Gửi thư mục</button>
+  <button id="monitor" hidden></button>
+  <button id="mode" aria-pressed="false">Ưu tiên tốc độ</button>
+  <span id="stats"></span>
+</div>
+
+<div id="menu" class="menu" hidden><button id="menu-open">Menu</button><button id="menu-kbd">Phím</button></div>
+
+<div id="cover" class="cover" role="status">
+  <p id="cover-text">Đang kết nối…</p>
+  <form id="gate" hidden>
+    <input id="gate-pw" type="password" autocomplete="current-password" maxlength="100" aria-label="Mật khẩu" placeholder="Mật khẩu">
+    <label><input type="checkbox" id="gate-keep" checked> Ghi nhớ cho lần sau</label>
+    <p id="gate-error" role="alert"></p>
+    <button id="gate-go" class="go">Điều khiển</button>
+    <button type="button" id="gate-ask">Hỏi người ở máy đó</button>
+  </form>
+  <div><button id="again" hidden>Thử lại</button> <button id="back">Quay lại</button></div>
+</div>
+<input type="file" id="file" multiple hidden>
+<input type="file" id="dir" webkitdirectory hidden>
+<div id="xfer" class="tip xfer" role="status" hidden><span id="xfer-text"></span><button id="xfer-btn"></button></div>
+<div id="tip" class="tip" role="status" hidden></div>
+<button id="clip" class="tip clip" hidden>Sao chép về thiết bị này</button>
+<script src="/common.js"></script>
+<script src="/remote.js"></script>
+</body>
+</html>

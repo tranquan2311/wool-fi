@@ -1,0 +1,46 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0c110f; color: #e8efea; font: 15px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; overscroll-behavior: none; }
+body { height: var(--vh, 100dvh); display: flex; flex-direction: column; }
+#stage { flex: 1; min-height: 0; position: relative; overflow: hidden; outline: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#screen { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#cursor { position: absolute; left: 0; top: 0; pointer-events: none; }
+/* Phải hiện diện để bàn phím điện thoại bật lên, nhưng không che màn hình. */
+#kbd { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; resize: none; pointer-events: none; }
+button { font: inherit; color: inherit; min-height: 44px; padding: 0 14px; border: 1px solid #33413a; border-radius: 9px; background: #19211d; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+button:hover { background: #24322b; }
+button:focus-visible { outline: 2px solid #5cc79e; outline-offset: 1px; }
+button[aria-pressed=true], button[aria-expanded=true] { background: #1f4435; border-color: #5cc79e; }
+.bar, .keys { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px; overflow-x: auto; scrollbar-width: none; background: #121815; }
+.bar { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+#stats { margin-left: auto; color: #9db0a5; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cover { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; background: #0c110fee; font-size: 18px; }
+.cover p { margin: 0; max-width: 34ch; }
+#gate { display: grid; gap: 12px; width: min(300px, 84vw); }
+#gate input[type=password] { font: inherit; font-size: 18px; min-height: 48px; padding: 0 14px; border: 1px solid #33413a; border-radius: 9px; background: #19211d; color: inherit; }
+#gate label { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 40px; font-size: 16px; }
+#gate label input { width: 22px; height: 22px; accent-color: #5cc79e; }
+#gate button { min-height: 46px; }
+#gate .go { background: #5cc79e; color: #06251a; font-weight: 600; }
+#gate-error { color: #ff9a92; font-size: 15px; }
+#gate-error:empty { display: none; }
+/* Tự xoay cả trang 90 độ, dùng được cả khi điện thoại đang khoá xoay. */
+body.rot { position: fixed; left: 0; top: 0; width: var(--vh, 100dvh); height: 100vw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); padding-left: env(safe-area-inset-top); padding-right: env(safe-area-inset-bottom); }
+.bare .bar, .bare .keys { display: none; }
+.menu { position: fixed; right: 8px; top: 50%; transform: translateY(-50%); display: grid; gap: 10px; opacity: .6; }
+.menu button { min-height: 44px; padding: 0 10px; font-size: 13px; }
+.osk-on .menu { top: 8px; transform: none; display: flex; }
+.osk { flex: none; display: grid; gap: 4px; padding: 5px 6px; background: #121815; touch-action: none; user-select: none; -webkit-user-select: none; }
+.osk div { display: flex; gap: 4px; }
+.osk button { flex: 1 1 0; min-width: 0; min-height: 0; height: min(40px, 10vw); padding: 0; font-size: 16px; touch-action: none; }
+.osk button:active { background: #5cc79e; color: #06251a; }
+.osk .wide { flex-grow: 1.6; font-size: 13px; }
+.osk .space { flex-grow: 5; }
+.rot .menu { right: calc(8px + env(safe-area-inset-bottom)); }
+.tip { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); background: #e8efea; color: #16231d; border-radius: 9px; padding: 9px 16px; max-width: calc(100vw - 32px); }
+.xfer { top: 12px; bottom: auto; display: flex; align-items: center; gap: 12px; width: max-content; font-variant-numeric: tabular-nums; }
+.xfer span { overflow-wrap: anywhere; }
+.xfer button { background: none; border-color: #9db0a5; }
+.clip { top: 12px; bottom: auto; border: 0; font-weight: 600; }
+.clip:hover { background: #fff; }
+@media (pointer: fine) { #show-kbd { display: none; } button { min-height: 34px; } }

@@ -241,6 +241,8 @@ pub struct App {
     pub ready: Mutex<Option<PathBuf>>,
     /// Bật lên khi cần thoát để thay file.
     pub restart: Stop,
+    /// Wool-Fi được mở thêm lần nữa: đưa cửa sổ đang có lên trước.
+    pub show: Notify,
     /// Người ngồi trước máy bấm Ping: phiên đang chạy sẽ làm bên điều khiển kêu chuông.
     pub call: Notify,
 }
@@ -326,6 +328,7 @@ impl App {
             updating: AtomicBool::new(false),
             ready: Mutex::new(None),
             restart: Stop::default(),
+            show: Notify::new(),
             call: Notify::new(),
         })
     }
@@ -801,6 +804,13 @@ impl App {
                 json!({"id": id, "name": p.name, "url": url(p.lan.or(p.ts)), "ts": url(p.ts)})
             })
             .collect()
+    }
+
+    /// Tên máy khác theo địa chỉ gốc của trang, ví dụ http://10.0.0.2:47800.
+    pub fn peer_at(&self, origin: &str) -> Option<String> {
+        let i = self.lock();
+        let at = |p: &Peer| [p.lan, p.ts].into_iter().flatten().any(|ip| format!("http://{ip}:{}", p.port) == origin);
+        i.peers.values().find(|p| at(p)).map(|p| p.name.clone())
     }
 
     /// Địa chỉ mở được từ mọi nơi qua Tailscale.

@@ -632,3 +632,35 @@ async fn di_qua_tailscale() {
         .json(&json!({"admin": h.app.admin})).send().await.unwrap();
     assert_eq!(r.status(), 403);
 }
+#[tokio::test]
+async fn chi_may_nay_goi_duoc_cua_so() {
+    let h = hub().await;
+    let show = |admin: String| reqwest::Client::new().post(format!("{}/api/show", h.base)).json(&json!({"admin": admin})).send();
+    assert_eq!(show("sai".into()).await.unwrap().status(), 403);
+    assert_eq!(show(h.app.admin.clone()).await.unwrap().status(), 200);
+    tokio::time::timeout(Duration::from_secs(1), h.app.show.notified()).await.expect("phải báo mở cửa sổ");
+}
+
+#[tokio::test]
+async fn trang_khong_tro_toi_phan_tu_thieu() {
+    // Mỗi $('id') trong mã phải có trong trang, mỗi biểu tượng phải có trong icons.svg.
+    let h = hub().await;
+    let get = |p: &str| {
+        let url = format!("{}{p}", h.base);
+        async { reqwest::get(url).await.unwrap().text().await.unwrap() }
+    };
+    let icons = get("/icons.svg").await;
+    for (page, script) in [("/", "/app.js"), ("/remote", "/remote.js")] {
+        let (html, js) = (get(page).await, get(script).await);
+        for id in js.split("$('").skip(1).filter_map(|s| s.split("')").next()) {
+            // Bỏ qua chỗ ghép tên lúc chạy.
+            if !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+                continue;
+            }
+            assert!(html.contains(&format!("id=\"{id}\"")), "{page} thiếu {id}");
+        }
+        for name in html.split("icons.svg#").skip(1).filter_map(|s| s.split('"').next()) {
+            assert!(icons.contains(&format!("id=\"{name}\"")), "thiếu biểu tượng {name}");
+        }
+    }
+}

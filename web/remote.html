@@ -51,35 +51,42 @@
   <button data-keys="ArrowDown">↓</button>
   <button data-keys="ArrowRight">→</button>
 </div>
-<div id="bar" class="bar">
-  <button id="exit">Thoát</button>
-  <button id="full">Toàn màn hình</button>
-  <button id="rotate" aria-pressed="false" hidden>Xoay ngang</button>
-  <button id="show-kbd">Bàn phím</button>
-  <button id="show-keys" aria-expanded="false">Phím tắt</button>
-  <button id="draw" aria-pressed="false">Vẽ</button>
-  <button id="ping">Ping</button>
-  <button id="sound" aria-pressed="true">Âm thanh</button>
-  <button id="send-file">Gửi file</button>
-  <button id="send-dir" hidden>Gửi thư mục</button>
-  <button id="monitor" hidden></button>
-  <button id="mode" aria-pressed="false">Ưu tiên tốc độ</button>
-  <span id="stats"></span>
+<div id="bar" class="bar" role="toolbar" aria-label="Điều khiển">
+  <div class="set">
+    <button id="exit" title="Thoát"><svg><use href="/icons.svg#back"/></svg><span>Thoát</span></button>
+    <div class="who"><b id="who"></b><small id="stats"></small></div>
+  </div>
+  <div class="set">
+    <button id="show-kbd" title="Bàn phím"><svg><use href="/icons.svg#keyboard"/></svg><span>Bàn phím</span></button>
+    <button id="show-keys" title="Phím tắt" aria-expanded="false"><svg><use href="/icons.svg#command"/></svg><span>Phím tắt</span></button>
+    <button id="draw" title="Vẽ" aria-pressed="false"><svg><use href="/icons.svg#pen"/></svg><span>Vẽ</span></button>
+    <button id="send-file" title="Gửi file"><svg><use href="/icons.svg#file"/></svg><span>Gửi file</span></button>
+    <button id="send-dir" title="Gửi thư mục" hidden><svg><use href="/icons.svg#folder"/></svg><span>Gửi thư mục</span></button>
+    <button id="ping" title="Ping"><svg><use href="/icons.svg#bell"/></svg><span>Ping</span></button>
+  </div>
+  <div class="set">
+    <button id="monitor" title="Màn hình" hidden><svg><use href="/icons.svg#screens"/></svg><span>Màn hình</span></button>
+    <button id="mode" title="Ưu tiên tốc độ" aria-pressed="false"><svg><use href="/icons.svg#fast"/></svg><span>Ưu tiên tốc độ</span></button>
+    <button id="sound" title="Âm thanh" aria-pressed="true"><svg><use href="/icons.svg#sound"/></svg><span>Âm thanh</span></button>
+    <button id="rotate" title="Xoay ngang" aria-pressed="false" hidden><svg><use href="/icons.svg#rotate"/></svg><span>Xoay ngang</span></button>
+    <button id="full" title="Toàn màn hình"><svg><use href="/icons.svg#full"/></svg><span>Toàn màn hình</span></button>
+  </div>
 </div>
 
 <div id="menu" class="menu" hidden><button id="menu-open">Menu</button><button id="menu-kbd">Phím</button><button id="menu-draw" aria-pressed="false">Vẽ</button></div>
 
-<div id="cover" class="cover" role="status">
+<div id="cover" class="cover" role="status"><div class="panel">
+  <img src="/icon.svg" alt="" width="60" height="60">
   <p id="cover-text">Đang kết nối…</p>
   <form id="gate" hidden>
     <input id="gate-pw" type="password" autocomplete="current-password" maxlength="100" aria-label="Mật khẩu" placeholder="Mật khẩu">
-    <label><input type="checkbox" id="gate-keep" checked> Ghi nhớ cho lần sau</label>
+    <label>Ghi nhớ cho lần sau <input type="checkbox" class="switch" id="gate-keep" checked></label>
     <p id="gate-error" role="alert"></p>
     <button id="gate-go" class="go">Điều khiển</button>
     <button type="button" id="gate-ask">Hỏi người ở máy đó</button>
   </form>
   <div><button id="again" hidden>Thử lại</button> <button id="back">Quay lại</button></div>
-</div>
+</div></div>
 <input type="file" id="file" multiple hidden>
 <input type="file" id="dir" webkitdirectory hidden>
 <div id="xfer" class="tip xfer" role="status" hidden><span id="xfer-text"></span><button id="xfer-btn"></button></div>

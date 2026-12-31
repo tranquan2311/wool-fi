@@ -29,9 +29,25 @@ let toastTimer;
 function toast(msg) {
   $('toast').textContent = msg;
   $('toast').hidden = false;
+  // Mở lại để nằm trên cả hộp đang mở.
+  $('toast').hidePopover?.();
+  $('toast').showPopover?.();
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3500);
 }
+for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
+// Bấm ra ngoài là đóng.
+for (const d of document.querySelectorAll('dialog:not(#dialog)')) d.addEventListener('mousedown', e => {
+  const r = d.getBoundingClientRect();
+  if (e.target === d && (d.id === 'viewer' || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
+});
+const icon = name => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS(s.namespaceURI, 'use');
+  u.setAttribute('href', '/icons.svg#' + name);
+  s.append(u);
+  return s;
+};
+const face = (name, on) => el('span', { class: 'face' + (on ? ' on' : '') }, icon(name));
 const act = p => p.catch(e => toast(e.message));
 
 // Hộp thoại: trả về null nếu huỷ, chuỗi nếu có ô nhập, true nếu xác nhận.
@@ -254,30 +270,32 @@ function openConv(id) {
 const permBoxes = document.querySelectorAll('[data-perm]');
 function renderConvs() {
   const online = others().filter(d => d.online).length;
-  const row = (id, name, sub, dot) => el('button', { class: 'conv', 'aria-current': String(S.conv === id), onclick: () => openConv(id) },
-    dot, el('span', { class: 'label' }, el('span', {}, name), el('small', {}, sub)),
+  const row = (id, name, sub, pic) => el('button', { class: 'conv', 'aria-current': String(S.conv === id), onclick: () => openConv(id) },
+    pic, el('span', { class: 'label' }, el('span', {}, name), el('small', {}, sub)),
     S.unread[id] ? el('span', { class: 'badge' }, String(S.unread[id])) : null);
   const kinds = { phone: 'Điện thoại', tablet: 'Máy tính bảng', computer: 'Máy tính' };
   const box = $('convs'), scroll = box.scrollLeft;
   box.replaceChildren(
-    row(ALL, 'Mọi thiết bị', online ? `${online} thiết bị đang kết nối` : 'Chưa có thiết bị khác', null),
-    ...others().map(d => row(d.id, d.name, (d.host ? 'Máy chủ' : kinds[d.kind]) + (d.online ? '' : ', ngoại tuyến'),
-      el('span', { class: 'dot' + (d.online ? ' on' : ''), title: d.online ? 'Đang kết nối' : 'Ngoại tuyến' }))));
+    row(ALL, 'Mọi thiết bị', online ? `${online} thiết bị đang kết nối` : others().length ? 'Chưa có ai đang kết nối' : 'Chưa có thiết bị khác', face('all')),
+    ...others().map(d => row(d.id, d.name, (d.host ? 'Máy chủ' : kinds[d.kind]) + (d.online ? ', đang kết nối' : ', ngoại tuyến'), face(kinds[d.kind] ? d.kind : 'computer', d.online))));
   box.scrollLeft = scroll;
   const n = Object.values(S.unread).reduce((a, b) => a + b, 0);
-  document.title = (n ? `(${n}) ` : '') + 'Wool-Fi';
+  document.title = (n ? `(${n}) ` : '') + (S.host ? 'Wool-Fi' : $('hub-name').textContent + ' - Wool-Fi');
 
   const d = S.devices.find(x => x.id === S.conv);
   $('conv-name').textContent = d ? d.name : 'Mọi thiết bị';
   $('conv-sub').textContent = !d ? 'Ai đã ghép nối cũng xem được'
     : d.online ? 'Chỉ gửi riêng cho thiết bị này' : 'Đang ngoại tuyến, sẽ nhận được khi kết nối lại';
-  $('kick').hidden = $('auto').hidden = !(S.host && d);
+  $('open-device').hidden = !(S.host && d);
+  if (!(S.host && d)) $('device').close();
+  $('device-title').textContent = d ? d.name : '';
+  $('my-name').textContent = S.devices.find(x => x.id === S.me)?.name || '';
   $('auto-box').checked = !!d?.control;
-  $('perms').hidden = !(S.host && d && S.hub?.settings);
+  $('perms').hidden = !S.hub?.settings;
   for (const b of permBoxes) b.checked = !!d?.perms?.[b.dataset.perm];
 }
 function renderHub() {
-  $('connect').hidden = $('toggle-connect').hidden = $('folder').hidden = !S.hub;
+  for (const id of ['open-connect', 'folder', 'pw-line', 'about']) $(id).hidden = !S.hub;
   if (!S.hub) return;
   $('blocked').hidden = !S.hub.blocked;
   $('controlled').hidden = !S.hub.controller;
@@ -293,11 +311,11 @@ function renderHub() {
   $('no-net').hidden = !!urls.length;
   showHow();
   $('pin-show').textContent = pin.slice(0, 3) + ' ' + pin.slice(3);
-  $('pw-state').textContent = S.hub.password ? 'Mật khẩu: đã đặt' : 'Mật khẩu: chưa đặt';
+  $('pw-state').textContent = S.hub.password ? 'Đã đặt. Ai có mật khẩu thì vào thẳng, không cần hỏi.' : 'Chưa đặt';
   $('pw-set').textContent = S.hub.password ? 'Đổi' : 'Đặt mật khẩu';
   $('pw-clear').hidden = !S.hub.password;
   renderQr();
-  $('settings').hidden = !S.hub.settings;
+  $('host-settings').hidden = !S.hub.settings;
   $('set-auto').checked = S.hub.autostart;
   $('set-awake').checked = S.hub.awake;
   if (document.activeElement !== $('set-idle')) $('set-idle').value = S.hub.idle;
@@ -309,8 +327,14 @@ function renderPeers() {
   $('peers-box').hidden = !S.peers.length && !S.asleep.length;
   for (const p of S.peers) if (waking.delete(p.id)) toast(p.name + ' đã bật');
   $('peers').replaceChildren(
-    ...S.peers.map(p => el('a', { href: viaTail && p.ts || p.url, target: '_blank', rel: 'noreferrer' }, p.name)),
-    ...S.asleep.map(p => el('div', { class: 'pin-row' }, el('span', {}, p.name + ' (tắt hoặc ngủ)'),
+    ...S.peers.map(p => {
+      const url = viaTail && p.ts || p.url, to = { target: '_blank', rel: 'noreferrer' };
+      return el('div', { class: 'peer' }, face('computer', true),
+        el('a', { class: 'label', href: url, title: 'Mở để nhắn tin, gửi file', ...to }, el('span', {}, p.name), el('small', {}, 'Đang mở Wool-Fi')),
+        el('a', { class: 'button primary', href: url + 'remote', 'aria-label': 'Điều khiển ' + p.name, ...to }, 'Điều khiển'));
+    }),
+    ...S.asleep.map(p => el('div', { class: 'peer off' }, face('computer'),
+      el('span', { class: 'label' }, el('span', {}, p.name), el('small', {}, 'Tắt hoặc ngủ')),
       el('button', { class: 'small', disabled: waking.has(p.id), onclick: () => wakePeer(p) }, waking.has(p.id) ? 'Đang bật…' : 'Bật máy'))));
 }
 async function wakePeer(p) {
@@ -347,10 +371,7 @@ function showHow() {
   $('tail-line').textContent = ts || !S.hub.tail ? '' : S.hub.tail === 'on' ? 'Để dùng khi ra ngoài, chọn địa chỉ có chữ Tailscale.'
     : 'Tailscale trên máy này đang tắt. Bật lên nếu muốn dùng khi ra ngoài.';
 }
-$('toggle-connect').onclick = () => {
-  const open = $('connect').classList.toggle('open');
-  $('toggle-connect').textContent = open ? 'Đóng' : 'Thêm thiết bị';
-};
+for (const id of ['connect', 'settings', 'device']) $('open-' + id).onclick = () => $(id).showModal();
 if (!matchMedia('(pointer: coarse)').matches) $('control').target = '_blank';
 $('ping-remote').onclick = () => {
   $('ping-remote').disabled = true;
@@ -369,7 +390,7 @@ for (const b of permBoxes) b.onchange = async () => {
   if (S.conv !== ALL) await act(api('POST', '/api/device/' + S.conv + '/perms', { [b.dataset.perm]: b.checked }));
   renderConvs();
 };
-$('show-perms').onclick = () => { if (S.hub.controller_id) openConv(S.hub.controller_id); };
+$('show-perms').onclick = () => { if (!S.hub.controller_id) return; openConv(S.hub.controller_id); $('device').showModal(); };
 $('do-update').onclick = async () => {
   const warn = S.hub.controller ? S.hub.controller + ' đang điều khiển máy này và sẽ bị ngắt vài giây. ' : 'Các thiết bị đang kết nối sẽ bị ngắt vài giây. ';
   if (await ask(`Cập nhật lên bản ${S.hub.newer}? ${warn}Thiết bị, mật khẩu và cài đặt được giữ nguyên.`, 'Cập nhật')) act(api('POST', '/api/update'));
@@ -420,7 +441,7 @@ function itemNode(it) {
   if (it.file) {
     const { name, size, mime } = it.file;
     if (/^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(mime))
-      bubble.append(el('a', { href: src, target: '_blank' }, el('img', { class: 'pic', loading: 'lazy', src, alt: name, onload: stick, onerror: e => e.target.remove() })));
+      bubble.append(el('button', { class: 'view', 'aria-label': 'Xem ảnh ' + name, onclick: () => { $('viewer-img').src = src; $('viewer-img').alt = name; $('viewer').showModal(); } }, el('img', { class: 'pic', loading: 'lazy', src, alt: name, onload: stick, onerror: e => e.target.parentNode.remove() })));
     else if (mime.startsWith('video/')) bubble.append(el('video', { controls: true, preload: 'metadata', playsInline: true, src, onloadedmetadata: stick }));
     else if (mime.startsWith('audio/')) bubble.append(el('audio', { controls: true, preload: 'none', src }));
     bubble.append(el('div', { class: 'fname' }, name), el('div', { class: 'fsize' }, fmtSize(size)));
@@ -446,9 +467,10 @@ function renderList() {
   const nodes = S.items.filter(i => convOf(i) === S.conv).map(itemNode);
   const ups = S.uploads.filter(u => u.conv === S.conv).map(u => u.node);
   list.replaceChildren(...nodes, ...ups);
-  if (!list.children.length) list.append(el('p', { class: 'empty' },
-    S.host && !others().length ? 'Quét mã QR bằng điện thoại để bắt đầu. Sau đó gửi file, ảnh, liên kết qua lại tại đây.'
-      : 'Chưa có gì. Gửi file, ảnh hoặc tin nhắn đầu tiên.'));
+  const alone = S.host && !others().length;
+  if (!list.children.length) list.append(el('div', { class: 'empty' }, el('img', { src: '/icon.svg', alt: '', width: 72, height: 72 }),
+    el('p', {}, alone ? 'Thêm điện thoại hoặc máy tính khác để gửi file, ảnh, liên kết qua lại.' : 'Chưa có gì. Gửi file, ảnh hoặc tin nhắn đầu tiên.'),
+    alone ? el('button', { class: 'primary', onclick: () => $('connect').showModal() }, 'Thêm thiết bị') : null));
   atBottom = true;
   stick();
 }

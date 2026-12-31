@@ -1,6 +1,6 @@
 [package]
 name = "ketnoi"
-version = "1.8.0"
+version = "1.9.0"
 edition = "2021"
 build = "build.rs"
 description = "Wool-Fi. Kết nối máy tính và điện thoại qua mạng nội bộ: gửi file, tin nhắn, liên kết"
@@ -22,6 +22,9 @@ argon2 = "0.5"
 sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
+wry = { version = "0.58", default-features = false, features = ["os-webview"] }
+tao = { version = "0.38", default-features = false, features = ["rwh_06"] }
+webview2-com = "0.39"
 rayon = "1"
 jpeg-encoder = { version = "0.6", features = ["simd"] }
 clipboard-win = "5"
@@ -31,6 +34,7 @@ windows = { version = "0.61", features = [
     "Win32_Graphics_Direct3D11",
     "Win32_Graphics_Dxgi",
     "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",

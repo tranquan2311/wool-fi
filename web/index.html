@@ -15,8 +15,8 @@
 </head>
 <body>
 
-<main id="pair" class="pair" hidden>
-  <img src="/icon.svg" alt="" width="56" height="56">
+<main id="pair" class="pair glass" hidden>
+  <img src="/icon.svg" alt="" width="60" height="60">
   <h1>Kết nối với <span id="pair-hub">máy tính</span></h1>
   <p id="pair-help">Nhập mã 6 số đang hiện trên máy tính đó.</p>
   <form id="pair-form">
@@ -24,7 +24,7 @@
     <input id="pin" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000"></div>
     <div id="by-pw" hidden><label for="pw">Mật khẩu</label>
     <input id="pw" type="password" autocomplete="current-password" maxlength="100">
-    <label class="remember"><input type="checkbox" id="remember" checked> Ghi nhớ cho lần sau</label></div>
+    <label class="remember"><input type="checkbox" class="switch" id="remember" checked> Ghi nhớ cho lần sau</label></div>
     <label for="pair-name">Tên thiết bị này</label>
     <input id="pair-name" maxlength="40" autocomplete="off" required>
     <p id="pair-error" class="error" role="alert"></p>
@@ -34,86 +34,103 @@
 </main>
 
 <div id="app" class="app" hidden>
-  <aside class="side">
+  <aside class="side glass">
     <header class="brand">
-      <img src="/icon.svg" alt="" width="32" height="32">
+      <img src="/icon.svg" alt="" width="36" height="36">
       <div class="brand-text">
         <strong id="hub-name">Wool-Fi</strong>
         <span id="status" role="status">Đang kết nối…</span>
       </div>
-      <button id="toggle-connect" class="small" hidden>Thêm thiết bị</button>
+      <button id="open-connect" class="icon" title="Thêm thiết bị" aria-label="Thêm thiết bị" hidden><svg><use href="/icons.svg#plus"/></svg></button>
+      <button id="open-settings" class="icon" title="Cài đặt" aria-label="Cài đặt"><svg><use href="/icons.svg#gear"/></svg></button>
     </header>
 
-    <p id="controlled" class="controlled" hidden><span></span><button id="ping-remote" class="small">Ping</button><button id="show-perms" class="small">Quyền</button><button id="stop-remote" class="small">Ngắt</button></p>
-    <p id="update" class="controlled" hidden><span></span><button id="do-update" class="small">Cập nhật</button></p>
-    <a id="control" class="control" href="/remote" hidden>Điều khiển máy này</a>
+    <div class="notices">
+      <div id="controlled" class="notice warm" hidden><span></span><p><button id="ping-remote" class="small">Ping</button><button id="show-perms" class="small">Quyền</button><button id="stop-remote" class="small">Ngắt</button></p></div>
+      <div id="update" class="notice" hidden><span></span><p><button id="do-update" class="small">Cập nhật</button></p></div>
+      <div id="blocked" class="notice warm" hidden><span>Tường lửa Windows đang chặn Wool-Fi nên thiết bị khác chưa vào được. Bấm Allow trong hộp "Windows Security" đang mở; nếu không thấy, vào Windows Security > Firewall &amp; network protection > Allow an app through firewall.</span></div>
+      <a id="control" class="button primary" href="/remote" hidden><svg><use href="/icons.svg#control"/></svg>Điều khiển máy này</a>
+      <a id="away" class="away" hidden>Mở qua Tailscale để dùng cả khi ra ngoài</a>
+    </div>
 
-    <a id="away" class="away" hidden>Mở qua Tailscale để dùng cả khi ra ngoài</a>
-    <p id="blocked" class="controlled" hidden>Tường lửa Windows đang chặn Wool-Fi nên thiết bị khác chưa vào được. Bấm Allow trong hộp "Windows Security" đang mở; nếu không thấy, vào Windows Security > Firewall & network protection > Allow an app through firewall.</p>
-    <section id="connect" class="connect" hidden>
-      <img id="qr" alt="Mã QR để kết nối" width="180" height="180">
-      <p id="no-net" hidden>Máy chưa vào mạng Wi‑Fi hoặc LAN nào.</p>
-      <p id="how"></p>
-      <select id="url" aria-label="Địa chỉ kết nối"></select>
-      <p id="tail-line"></p>
-      <div class="pin-row"><span>Mã <b id="pin-show"></b></span><button id="new-pin" class="small">Đổi mã</button></div>
-      <div class="pin-row"><span id="pw-state"></span><span><button id="pw-clear" class="small danger" hidden>Xoá</button> <button id="pw-set" class="small"></button></span></div>
+    <section id="peers-box" class="group" hidden>
+      <h2>Máy khác</h2>
+      <div id="peers" class="peers"></div>
     </section>
 
-    <nav id="convs" class="convs" aria-label="Thiết bị"></nav>
-
-    <section id="peers-box" class="peers" hidden>
-      <h2>Máy khác trong mạng, bấm để kết nối và điều khiển</h2>
-      <div id="peers"></div>
+    <section class="group">
+      <h2>Tin nhắn và file</h2>
+      <nav id="convs" class="convs" aria-label="Thiết bị"></nav>
     </section>
-
-    <details id="settings" class="settings" hidden>
-      <summary>Cài đặt máy này</summary>
-      <label class="auto"><input type="checkbox" id="set-auto"> Tự chạy cùng Windows</label>
-      <label class="auto"><input type="checkbox" id="set-awake"> Không cho máy ngủ</label>
-      <label class="auto">Tự ngắt khi không dùng sau <input type="number" id="set-idle" min="0" max="1440" step="1" inputmode="numeric" aria-describedby="idle-note"> phút</label>
-      <p id="idle-note">Tính khi bên điều khiển không thao tác gì. Để 0 là không tự ngắt.</p>
-      <div class="pin-row"><span id="version"></span><button id="check-update" class="small">Kiểm tra cập nhật</button></div>
-      <p id="mac-line"></p>
-    </details>
 
     <footer class="side-foot">
-      <button id="rename" class="link">Đổi tên thiết bị này</button>
-      <button id="folder" class="link" hidden>Mở thư mục file nhận</button>
+      <button id="folder" class="row" hidden><svg><use href="/icons.svg#folder"/></svg>Mở thư mục file nhận</button>
     </footer>
   </aside>
 
   <section class="chat">
     <header class="chat-head">
       <div><h1 id="conv-name"></h1><p id="conv-sub"></p></div>
-      <label id="auto" class="auto" hidden><input type="checkbox" id="auto-box"> Điều khiển không cần hỏi</label>
-      <button id="kick" class="small danger" hidden>Gỡ thiết bị</button>
+      <button id="open-device" class="small" hidden><svg><use href="/icons.svg#shield"/></svg>Quyền</button>
     </header>
-    <fieldset id="perms" class="perms" hidden>
-      <legend>Khi điều khiển máy này, thiết bị được:</legend>
-      <label class="auto"><input type="checkbox" data-perm="mouse"> Di chuột, bấm nút</label>
-      <label class="auto"><input type="checkbox" data-perm="keys"> Gõ phím</label>
-      <label class="auto"><input type="checkbox" data-perm="clip"> Chép, dán chữ</label>
-      <label class="auto"><input type="checkbox" data-perm="files"> Gửi file</label>
-      <label class="auto"><input type="checkbox" data-perm="sound"> Nghe âm thanh</label>
-      <label class="auto"><input type="checkbox" data-perm="draw"> Vẽ lên màn hình</label>
-    </fieldset>
     <div id="list" class="list" tabindex="0" aria-label="Nội dung đã gửi" aria-live="polite"></div>
-    <form id="composer" class="composer">
+    <form id="composer" class="composer glass">
       <input type="file" id="file" multiple hidden>
       <input type="file" id="dir" webkitdirectory hidden>
-      <button type="button" id="attach" class="attach">Gửi file</button>
-      <button type="button" id="attach-dir" hidden>Thư mục</button>
+      <button type="button" id="attach" class="icon" title="Gửi file" aria-label="Gửi file"><svg><use href="/icons.svg#clip"/></svg></button>
+      <button type="button" id="attach-dir" class="icon" title="Gửi cả thư mục" aria-label="Gửi cả thư mục" hidden><svg><use href="/icons.svg#folder"/></svg></button>
       <textarea id="text" rows="1" placeholder="Nhập tin nhắn" aria-label="Tin nhắn"></textarea>
-      <button class="primary" id="send">Gửi</button>
+      <button class="icon primary" id="send" title="Gửi" aria-label="Gửi"><svg><use href="/icons.svg#send"/></svg></button>
     </form>
   </section>
-  <div id="drop" class="drop" hidden>Thả file để gửi</div>
+  <div id="drop" class="drop glass" hidden>Thả file để gửi</div>
 </div>
 
-<div id="toast" class="toast" role="alert" hidden></div>
+<dialog id="connect" class="sheet" aria-labelledby="connect-title">
+  <header><h2 id="connect-title">Thêm thiết bị</h2><button class="icon" data-close title="Đóng" aria-label="Đóng"><svg><use href="/icons.svg#close"/></svg></button></header>
+  <img id="qr" alt="Mã QR để kết nối" width="200" height="200">
+  <p id="no-net" hidden>Máy chưa vào mạng Wi‑Fi hoặc LAN nào.</p>
+  <p id="how"></p>
+  <select id="url" aria-label="Địa chỉ kết nối"></select>
+  <p id="tail-line"></p>
+  <div class="card"><div class="line"><span>Mã ghép nối</span><b id="pin-show"></b><button id="new-pin" class="small">Đổi mã</button></div></div>
+</dialog>
 
-<dialog id="dialog">
+<dialog id="settings" class="sheet" aria-labelledby="settings-title">
+  <header><h2 id="settings-title">Cài đặt</h2><button class="icon" data-close title="Đóng" aria-label="Đóng"><svg><use href="/icons.svg#close"/></svg></button></header>
+  <div class="card">
+    <div class="line"><span>Tên thiết bị<small id="my-name"></small></span><button id="rename" class="small">Đổi tên</button></div>
+    <div id="pw-line" class="line" hidden><span>Mật khẩu vào máy này<small id="pw-state"></small></span><button id="pw-clear" class="small danger" hidden>Xoá</button><button id="pw-set" class="small"></button></div>
+  </div>
+  <div id="host-settings" class="card" hidden>
+    <label class="line"><span>Tự chạy cùng Windows</span><input type="checkbox" class="switch" id="set-auto"></label>
+    <label class="line"><span>Không cho máy ngủ</span><input type="checkbox" class="switch" id="set-awake"></label>
+    <label class="line"><span>Tự ngắt khi không dùng<small id="idle-note">Số phút bên điều khiển không thao tác. Để 0 là không tự ngắt.</small></span><input type="number" id="set-idle" min="0" max="1440" step="1" inputmode="numeric" aria-describedby="idle-note"></label>
+  </div>
+  <div id="about" class="card" hidden>
+    <div class="line"><span id="version"></span><button id="check-update" class="small">Kiểm tra cập nhật</button></div>
+    <p id="mac-line" class="line"></p>
+  </div>
+</dialog>
+
+<dialog id="device" class="sheet" aria-labelledby="device-title">
+  <header><h2 id="device-title"></h2><button class="icon" data-close title="Đóng" aria-label="Đóng"><svg><use href="/icons.svg#close"/></svg></button></header>
+  <div class="card"><label id="auto" class="line"><span>Điều khiển không cần hỏi<small>Vào được cả khi không có ai ngồi trước máy này.</small></span><input type="checkbox" class="switch" id="auto-box"></label></div>
+  <fieldset id="perms" class="card">
+    <legend>Khi điều khiển máy này, thiết bị được</legend>
+    <label class="line"><span>Di chuột, bấm nút</span><input type="checkbox" class="switch" data-perm="mouse"></label>
+    <label class="line"><span>Gõ phím</span><input type="checkbox" class="switch" data-perm="keys"></label>
+    <label class="line"><span>Chép, dán chữ</span><input type="checkbox" class="switch" data-perm="clip"></label>
+    <label class="line"><span>Gửi file</span><input type="checkbox" class="switch" data-perm="files"></label>
+    <label class="line"><span>Nghe âm thanh</span><input type="checkbox" class="switch" data-perm="sound"></label>
+    <label class="line"><span>Vẽ lên màn hình</span><input type="checkbox" class="switch" data-perm="draw"></label>
+  </fieldset>
+  <button id="kick" class="danger">Gỡ thiết bị này</button>
+</dialog>
+
+<dialog id="viewer" class="viewer" aria-label="Xem ảnh"><img id="viewer-img" alt=""><button class="icon" data-close title="Đóng" aria-label="Đóng"><svg><use href="/icons.svg#close"/></svg></button></dialog>
+
+<dialog id="dialog" class="sheet">
   <form method="dialog">
     <p id="dlg-text"></p>
     <input id="dlg-input" maxlength="100" autocomplete="off">
@@ -123,6 +140,8 @@
     </div>
   </form>
 </dialog>
+
+<div id="toast" class="toast" role="alert" popover="manual" hidden></div>
 
 <script src="/common.js"></script>
 <script src="/app.js"></script>

@@ -58,6 +58,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/app.js", get(|| asset("text/javascript; charset=utf-8", include_str!("../web/app.js"))))
         .route("/style.css", get(|| asset("text/css; charset=utf-8", include_str!("../web/style.css"))))
         .route("/icon.svg", get(|| asset("image/svg+xml", include_str!("../web/icon.svg"))))
+        .route("/icons.svg", get(|| asset("image/svg+xml", include_str!("../web/icons.svg"))))
         .route("/icon.png", get(|| async {
             ([(header::CONTENT_TYPE, "image/png")], include_bytes!("../web/icon.png").as_slice())
         }))
@@ -85,6 +86,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/wake/{id}", post(wake))
         .route("/api/pin", post(new_pin))
         .route("/api/qr", get(qr))
+        .route("/api/show", post(show))
         .route("/api/open-folder", post(open_folder))
         .layer(middleware::from_fn_with_state(app.clone(), guard))
         .with_state(app)
@@ -399,6 +401,20 @@ async fn qr(State(app): S, headers: HeaderMap, Query(q): Query<QrReq>) -> Res<Re
     };
     let svg = code.render::<qrcode::render::svg::Color>().min_dimensions(240, 240).build();
     Ok(([(header::CONTENT_TYPE, "image/svg+xml")], svg).into_response())
+}
+
+#[derive(Deserialize)]
+struct Show {
+    admin: String,
+}
+
+/// Bản Wool-Fi mở sau báo cho bản đang chạy hiện cửa sổ.
+async fn show(State(app): S, ConnectInfo(addr): ConnectInfo<SocketAddr>, Json(r): Json<Show>) -> Res {
+    if !addr.ip().is_loopback() || r.admin != app.admin {
+        return err(StatusCode::FORBIDDEN, "Chỉ mở được từ chính máy này");
+    }
+    app.show.notify_one();
+    ok()
 }
 
 async fn open_folder(

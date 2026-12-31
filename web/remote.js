@@ -13,16 +13,18 @@ function send(o) {
   if (R.busy && R.perm?.[need]) $('busy').hidden = false;
 }
 // Người ở máy đó vừa bật hoặc tắt quyền.
-const PERMS = { mouse: 'dùng chuột', keys: 'gõ phím', clip: 'chép và dán', files: 'gửi file', sound: 'nghe âm thanh' };
+const PERMS = { mouse: 'dùng chuột', keys: 'gõ phím', clip: 'chép và dán', files: 'gửi file', sound: 'nghe âm thanh', draw: 'vẽ' };
 function onPerm(m) {
   const off = Object.keys(PERMS).filter(k => !m[k]), was = R.perm;
   R.perm = m;
   $('sound').hidden = !m.sound;
+  $('draw').hidden = $('menu-draw').hidden = !m.draw;
+  if (!m.draw) setDraw(false);
   $('send-file').hidden = !m.files;
   $('send-dir').hidden = !m.files || !canPickFolder;
   $('show-kbd').hidden = $('menu-kbd').hidden = $('show-keys').hidden = !m.keys;
   if (!m.keys) { $('keys').hidden = true; $('show-keys').setAttribute('aria-expanded', 'false'); kbd.blur(); if (R.osk) showOsk(false); }
-  if (off.length) tip(off.length === 5 ? 'Bạn chỉ được xem máy này.' : 'Máy đó không cho ' + off.map(k => PERMS[k]).join(', ') + '.', 6000);
+  if (off.length) tip(off.length === Object.keys(PERMS).length ? 'Bạn chỉ được xem máy này.' : 'Máy đó không cho ' + off.map(k => PERMS[k]).join(', ') + '.', 6000);
   else if (was && Object.keys(PERMS).some(k => !was[k])) tip('Máy đó đã bật lại đủ quyền.');
 }
 function onBusy(on) { R.busy = on; if (!on) $('busy').hidden = true; }
@@ -117,7 +119,8 @@ function layout() {
   R.w = w; R.h = h;
   R.ox = off(sw, w, R.x); R.oy = off(sh, h, R.y);
   canvas.style.transform = `translate(${R.ox}px,${R.oy}px) scale(${k})`;
-  $('cursor').toggleAttribute('hidden', !R.touch); // SVG không có thuộc tính .hidden
+  paintPad();
+  $('cursor').toggleAttribute('hidden', !R.touch || drawing); // SVG không có thuộc tính .hidden
   $('cursor').style.transform = `translate(${R.ox + R.x * w}px,${R.oy + R.y * h}px)`;
 }
 new ResizeObserver(layout).observe(stage);
@@ -126,6 +129,89 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => {
   document.body.style.setProperty('--vh', visualViewport.height + 'px');
   scrollTo(0, 0);
 });
+
+// ---------- Vẽ lên màn hình máy kia ----------
+// Nét vẽ nằm ở máy kia và quay về theo hình. Ở đây chỉ vẽ tạm nét vừa kéo để không thấy trễ.
+let drawing = false, stroke = null, recent = [], batch = [], pen = 'ff3b30';
+function paintPad() {
+  const c = $('pad'), k = devicePixelRatio || 1, w = stage.clientWidth, h = stage.clientHeight;
+  if (c.hidden) return;
+  if (c.width !== Math.round(w * k) || c.height !== Math.round(h * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
+  const x = c.getContext('2d');
+  x.setTransform(k, 0, 0, k, 0, 0);
+  x.clearRect(0, 0, w, h);
+  x.lineCap = x.lineJoin = 'round';
+  for (const s of recent) {
+    x.strokeStyle = '#' + s.c;
+    x.lineWidth = s.w * R.h / 1080;
+    x.beginPath();
+    s.p.forEach((v, i) => { if (i % 2 === 0) x[i ? 'lineTo' : 'moveTo'](R.ox + v * R.w, R.oy + s.p[i + 1] * R.h); });
+    if (s.p.length === 2) x.lineTo(R.ox + s.p[0] * R.w, R.oy + s.p[1] * R.h);
+    x.stroke();
+  }
+}
+function flushInk() {
+  if (!batch.length || !stroke) return;
+  send({ t: 'd', n: !stroke.sent, c: parseInt(stroke.c, 16), w: stroke.w, p: batch });
+  stroke.sent = true;
+  batch = [];
+  paintPad();
+}
+function inkTo(e) {
+  for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
+    const { clientX, clientY } = spot(q);
+    const p = [(clientX - stage.offsetLeft - R.ox) / R.w, (clientY - stage.offsetTop - R.oy) / R.h]
+      .map(v => Math.round(Math.min(1, Math.max(0, v)) * 1e5) / 1e5);
+    stroke.p.push(...p);
+    batch.push(...p);
+  }
+}
+function endInk() {
+  if (!stroke) return;
+  flushInk();
+  const s = stroke;
+  stroke = null;
+  // Chờ nét thật quay về theo hình rồi mới bỏ nét tạm.
+  setTimeout(() => { recent = recent.filter(r => r !== s); paintPad(); }, 1500);
+}
+$('pad').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (stroke || e.button || !R.live || !R.w) return;
+  $('pad').setPointerCapture(e.pointerId);
+  stroke = { id: e.pointerId, c: pen, w: $('bold').getAttribute('aria-pressed') === 'true' ? 12 : 5, p: [], sent: false };
+  recent.push(stroke);
+  inkTo(e);
+  flushInk();
+});
+$('pad').addEventListener('pointermove', e => {
+  if (stroke?.id !== e.pointerId) return;
+  if (!batch.length) requestAnimationFrame(flushInk);
+  inkTo(e);
+});
+for (const ev of ['pointerup', 'pointercancel']) $('pad').addEventListener(ev, e => { if (stroke?.id === e.pointerId) endInk(); });
+// Đang vẽ thì không gửi chuột sang máy kia; lăn chuột vẫn cuộn được.
+for (const ev of ['pointerdown', 'pointermove', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'touchend', 'touchcancel'])
+  $('pad').addEventListener(ev, e => { if (e.cancelable && ev.startsWith('touch')) e.preventDefault(); e.stopPropagation(); }, { passive: false });
+function setDraw(on) {
+  if (drawing === on) return;
+  endInk();
+  drawing = on;
+  $('pad').hidden = $('pens').hidden = !on;
+  for (const id of ['draw', 'menu-draw']) $(id).setAttribute('aria-pressed', String(on));
+  if (on) { send({ t: 'release' }); $('keys').hidden = true; $('show-keys').setAttribute('aria-expanded', 'false'); }
+  layout();
+}
+$('draw').onclick = $('menu-draw').onclick = () => setDraw(!drawing);
+for (const b of document.querySelectorAll('[data-ink]')) {
+  b.style.setProperty('--ink', '#' + b.dataset.ink);
+  b.onclick = () => {
+    pen = b.dataset.ink;
+    for (const o of document.querySelectorAll('[data-ink]')) o.setAttribute('aria-pressed', String(o === b));
+  };
+}
+$('bold').onclick = () => $('bold').setAttribute('aria-pressed', String($('bold').getAttribute('aria-pressed') !== 'true'));
+$('undo').onclick = () => { endInk(); recent.pop(); paintPad(); send({ t: 'undo' }); };
+$('wipe').onclick = () => { endInk(); recent = []; paintPad(); send({ t: 'wipe' }); };
 
 // ---------- Âm thanh ----------
 // Mặc định bật. Trình duyệt chỉ cho phát tiếng sau khi người dùng chạm hoặc gõ phím trong trang,
@@ -483,10 +569,11 @@ for (const b of document.querySelectorAll('.bar button, .keys button, .menu butt
 for (const b of document.querySelectorAll('.bar button, .keys button')) b.addEventListener('click', () => { if (!R.touch) stage.focus(); });
 for (const b of document.querySelectorAll('[data-keys]')) b.onclick = () => press(b.dataset.keys.split(' '));
 $('show-keys').onclick = () => {
+  setDraw(false);
   $('keys').hidden = !$('keys').hidden;
   $('show-keys').setAttribute('aria-expanded', String(!$('keys').hidden));
 };
-$('monitor').onclick = () => { R.want = (R.mon + 1) % R.mons; send({ t: 'mon', i: R.want }); };
+$('monitor').onclick = () => { endInk(); recent = []; paintPad(); R.want = (R.mon + 1) % R.mons; send({ t: 'mon', i: R.want }); };
 $('mode').onclick = () => {
   const fast = $('mode').getAttribute('aria-pressed') !== 'true';
   $('mode').setAttribute('aria-pressed', String(fast));

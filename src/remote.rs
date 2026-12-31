@@ -56,6 +56,7 @@ pub use win::{session, Shared};
 #[cfg(windows)]
 mod win {
     use super::*;
+    use crate::ink::Ink;
     use crate::input::Injector;
     use crate::screen::{self, Capturer, Grab, Monitor};
     use crate::state::Perms;
@@ -89,6 +90,10 @@ mod win {
         Mon { i: usize },
         Mode { fast: bool },
         Audio { on: bool },
+        /// Vẽ: n là nét mới, c màu 0xRRGGBB, w cỡ nét, p các điểm x, y nối tiếp
+        D { n: bool, c: u32, w: f32, p: Vec<f32> },
+        Undo,
+        Wipe,
         Bye,
     }
 
@@ -159,6 +164,11 @@ mod win {
         let (out_tx, mut out_rx) = mpsc::channel::<Out>(16);
         let (ctl_tx, ctl_rx) = std_mpsc::channel::<Ctl>();
         let (in_tx, in_rx) = std_mpsc::channel::<In>();
+        let (ink_tx, ink_rx) = std_mpsc::channel::<Ink>();
+        {
+            let (stop, shared, perms) = (stop.clone(), shared.clone(), perms.clone());
+            std::thread::spawn(move || crate::ink::run(ink_rx, &stop, shared, perms));
+        }
         {
             let (out, stop, shared) = (out_tx.clone(), stop.clone(), shared.clone());
             std::thread::spawn(move || {
@@ -237,6 +247,11 @@ mod win {
                             sound.store(on, Ordering::SeqCst);
                             true
                         }
+                        Ok(In::D { n, c, w, p }) => {
+                            ink_tx.send(Ink::Draw { new: n, color: c, size: w, points: p }).is_ok()
+                        }
+                        Ok(In::Undo) => ink_tx.send(Ink::Undo).is_ok(),
+                        Ok(In::Wipe) => ink_tx.send(Ink::Wipe).is_ok(),
                         Ok(In::Bye) => {
                             slot.resumable = false;
                             return;
@@ -248,7 +263,7 @@ mod win {
             }
         }
         // Dừng từ phía máy này: báo cho bên kia biết là chủ ý, không phải rớt mạng.
-        drop((ctl_tx, in_tx));
+        drop((ctl_tx, in_tx, ink_tx));
         if let Ok(Ok(mut tx)) = tokio::time::timeout(Duration::from_secs(3), writer).await {
             let _ = tx.send(text(json!({"t": "end", "msg": "Phiên điều khiển đã được ngắt từ máy đó"}))).await;
             let _ = tx.close().await;

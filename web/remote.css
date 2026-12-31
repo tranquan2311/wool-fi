@@ -5,6 +5,8 @@ body { height: var(--vh, 100dvh); display: flex; flex-direction: column; }
 #stage { flex: 1; min-height: 0; position: relative; overflow: hidden; outline: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #screen { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 #cursor { position: absolute; left: 0; top: 0; pointer-events: none; }
+#pad { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.ink::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; border-radius: 50%; background: var(--ink); vertical-align: -2px; }
 /* Phải hiện diện để bàn phím điện thoại bật lên, nhưng không che màn hình. */
 #kbd { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; resize: none; pointer-events: none; }
 button { font: inherit; color: inherit; min-height: 44px; padding: 0 14px; border: 1px solid #33413a; border-radius: 9px; background: #19211d; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
@@ -26,7 +28,7 @@ button[aria-pressed=true], button[aria-expanded=true] { background: #1f4435; bor
 #gate-error:empty { display: none; }
 /* Tự xoay cả trang 90 độ, dùng được cả khi điện thoại đang khoá xoay. */
 body.rot { position: fixed; left: 0; top: 0; width: var(--vh, 100dvh); height: 100vw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); padding-left: env(safe-area-inset-top); padding-right: env(safe-area-inset-bottom); }
-.bare .bar, .bare .keys { display: none; }
+.bare .bar, .bare .keys:not(#pens) { display: none; }
 .menu { position: fixed; right: 8px; top: 50%; transform: translateY(-50%); display: grid; gap: 10px; opacity: .6; }
 .menu button { min-height: 44px; padding: 0 10px; font-size: 13px; }
 .osk-on .menu { top: 8px; transform: none; display: flex; }
@@ -39,6 +41,8 @@ body.rot { position: fixed; left: 0; top: 0; width: var(--vh, 100dvh); height: 1
 .rot .menu { right: calc(8px + env(safe-area-inset-bottom)); }
 .tip { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); background: #e8efea; color: #16231d; border-radius: 9px; padding: 9px 16px; max-width: calc(100vw - 32px); }
 .busy { top: 12px; bottom: auto; width: max-content; pointer-events: none; }
+/* Đang vẽ thì chừa chỗ cho hàng nút màu. */
+#pens:not([hidden]) ~ #tip { bottom: 128px; }
 .xfer { top: 12px; bottom: auto; display: flex; align-items: center; gap: 12px; width: max-content; font-variant-numeric: tabular-nums; }
 .xfer span { overflow-wrap: anywhere; }
 .xfer button { background: none; border-color: #9db0a5; }

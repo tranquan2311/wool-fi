@@ -48,11 +48,13 @@ pub struct Perms {
     pub files: bool,
     /// Nghe âm thanh của máy này
     pub sound: bool,
+    /// Vẽ lên màn hình máy này
+    pub draw: bool,
 }
 
 impl Default for Perms {
     fn default() -> Self {
-        Perms { mouse: true, keys: true, clip: true, files: true, sound: true }
+        Perms { mouse: true, keys: true, clip: true, files: true, sound: true, draw: true }
     }
 }
 
@@ -64,6 +66,7 @@ pub struct PermsChange {
     clip: Option<bool>,
     files: Option<bool>,
     sound: Option<bool>,
+    draw: Option<bool>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -559,12 +562,14 @@ impl App {
             clip: c.clip.unwrap_or(old.clip),
             files: c.files.unwrap_or(old.files),
             sound: c.sound.unwrap_or(old.sound),
+            draw: c.draw.unwrap_or(old.draw),
         };
         let more = (new.mouse && !old.mouse)
             || (new.keys && !old.keys)
             || (new.clip && !old.clip)
             || (new.files && !old.files)
-            || (new.sound && !old.sound);
+            || (new.sound && !old.sound)
+            || (new.draw && !old.draw);
         // Bên điều khiển không được tự bấm vào cửa sổ này để lấy lại quyền.
         if more && live && !crate::remote::host_present() {
             return Err("Chỉ người ngồi trước máy mới bật thêm quyền được");

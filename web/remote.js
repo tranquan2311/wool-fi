@@ -86,6 +86,7 @@ function connect() {
     else if (m.t === 'perm') onPerm(m);
     else if (m.t === 'busy') onBusy(m.on);
     else if (m.t === 'idle') onIdle(m.left);
+    else if (m.t === 'pinged') tip(m.heard ? 'Máy kia đã đổ chuông' : 'Máy kia đang tắt tiếng hoặc không có loa, chỉ hiện thông báo trên màn hình', 4000);
     else if (m.t === 'nosound') tip('Máy đó chưa có loa hoặc tai nghe nên không có tiếng.', 5000);
   };
   s.onclose = async () => {
@@ -269,6 +270,13 @@ function setDraw(on) {
   if (on) { send({ t: 'release' }); $('keys').hidden = true; $('show-keys').setAttribute('aria-expanded', 'false'); }
   layout();
 }
+$('ping').onclick = () => {
+  if (!R.live) return;
+  send({ t: 'ping' });
+  // Chuông kêu gần 2 giây; chặn bấm dồn.
+  $('ping').disabled = true;
+  setTimeout(() => { $('ping').disabled = false; }, 2000);
+};
 $('draw').onclick = $('menu-draw').onclick = () => setDraw(!drawing);
 for (const b of document.querySelectorAll('[data-ink]')) {
   b.style.setProperty('--ink', '#' + b.dataset.ink);

@@ -98,6 +98,8 @@ mod win {
         Erase { n: bool, p: Vec<f32> },
         /// Còn đó: người dùng vừa chạm vào trang khi được báo sắp ngắt
         Here,
+        /// Đổ chuông ở máy này
+        Ping,
         Bye,
     }
 
@@ -216,6 +218,7 @@ mod win {
         // Chỉ giữ tham chiếu yếu, để luồng gửi vẫn tự kết thúc khi phiên dừng.
         let notice = out_tx.downgrade();
         let mut warned = false;
+        let ringing = Arc::new(AtomicBool::new(false));
         let mut heard = Instant::now();
         let mut tick = tokio::time::interval(Duration::from_secs(1));
         let mut reason = "Phiên điều khiển đã được ngắt từ máy đó".to_string();
@@ -293,6 +296,21 @@ mod win {
                         }
                         Ok(In::Erase { n, p }) => ink_tx.send(Ink::Erase { new: n, points: p }).is_ok(),
                         Ok(In::Here) => true,
+                        // Đang kêu thì thôi, không để dồn thành chuỗi.
+                        Ok(In::Ping) => {
+                            if !ringing.swap(true, Ordering::SeqCst) {
+                                crate::notice::ping();
+                                let (ringing, out) = (ringing.clone(), notice.clone());
+                                std::thread::spawn(move || {
+                                    let v = json!({"t": "pinged", "heard": crate::bell::ring()});
+                                    ringing.store(false, Ordering::SeqCst);
+                                    if let Some(out) = out.upgrade() {
+                                        let _ = out.try_send(Out::Text(v.to_string()));
+                                    }
+                                });
+                            }
+                            true
+                        }
                         Ok(In::Bye) => {
                             slot.resumable = false;
                             return;

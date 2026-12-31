@@ -1,7 +1,8 @@
 //! Hộp hỏi cho phép và nhãn "đang bị điều khiển" luôn nổi trên màn hình.
 use crate::remote::{Shared, Stop};
 use crate::screen;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use windows::core::{s, w, PCWSTR};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -37,6 +38,18 @@ pub fn ask(name: &str) -> bool {
     }
 }
 
+/// Lần cuối bên điều khiển bấm Ping; nhãn đổi màu trong chốc lát để người ngồi trước máy thấy.
+static PINGED: Mutex<Option<Instant>> = Mutex::new(None);
+
+pub fn ping() {
+    *PINGED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+}
+
+fn pinged() -> bool {
+    let at = *PINGED.lock().unwrap_or_else(|e| e.into_inner());
+    at.is_some_and(|t| t.elapsed() < Duration::from_secs(6))
+}
+
 struct Data {
     name: String,
     text: Vec<u16>,
@@ -54,7 +67,11 @@ impl Data {
         let i = seen.and_then(|s| mons.iter().position(|m| *m == s)).unwrap_or(0);
         let Some(m) = mons.get(i) else { return false };
         let what = if mons.len() > 1 { format!("đang xem màn hình {}", i + 1) } else { "đang điều khiển".into() };
-        let text = wide(&format!("{} {what}. Bấm để ngắt", self.name));
+        let text = if pinged() {
+            wide(&format!("{} đang gọi bạn!", self.name))
+        } else {
+            wide(&format!("{} {what}. Bấm để ngắt", self.name))
+        };
         let h = MonitorFromPoint(POINT { x: m.x + m.w / 2, y: m.y + m.h / 2 }, MONITOR_DEFAULTTONEAREST);
         let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
         if !GetMonitorInfoW(h, &mut info).as_bool() {
@@ -80,7 +97,7 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 let dc = BeginPaint(h, &mut ps);
                 let mut r = RECT::default();
                 let _ = GetClientRect(h, &mut r);
-                let bg = CreateSolidBrush(COLORREF(0x00506B0B));
+                let bg = CreateSolidBrush(COLORREF(if pinged() { 0x001A4FC4 } else { 0x00506B0B }));
                 FillRect(dc, &r, bg);
                 let _ = DeleteObject(bg.into());
                 SetBkMode(dc, TRANSPARENT);
@@ -103,7 +120,11 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 return LRESULT(0);
             }
             WM_LBUTTONUP => {
-                (*data).stop.set();
+                // Đang gọi thì bấm vào chỉ là "đã biết", không ngắt nhầm.
+                let mut at = PINGED.lock().unwrap_or_else(|e| e.into_inner());
+                if at.take().is_none_or(|t| t.elapsed() >= Duration::from_secs(6)) {
+                    (*data).stop.set();
+                }
                 return LRESULT(0);
             }
             WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),

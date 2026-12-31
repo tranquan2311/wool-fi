@@ -1,6 +1,8 @@
 #[cfg(windows)]
 mod audio;
 #[cfg(windows)]
+mod bell;
+#[cfg(windows)]
 mod ink;
 #[cfg(windows)]
 mod input;

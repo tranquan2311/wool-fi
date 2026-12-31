@@ -45,6 +45,7 @@
     </header>
 
     <p id="controlled" class="controlled" hidden><span></span><button id="show-perms" class="small">Quyền</button><button id="stop-remote" class="small">Ngắt</button></p>
+    <p id="update" class="controlled" hidden><span></span><button id="do-update" class="small">Cập nhật</button></p>
     <a id="control" class="control" href="/remote" hidden>Điều khiển máy này</a>
 
     <a id="away" class="away" hidden>Mở qua Tailscale để dùng cả khi ra ngoài</a>
@@ -70,6 +71,7 @@
       <summary>Cài đặt máy này</summary>
       <label class="auto"><input type="checkbox" id="set-auto"> Tự chạy cùng Windows</label>
       <label class="auto"><input type="checkbox" id="set-awake"> Không cho máy ngủ</label>
+      <div class="pin-row"><span id="version"></span><button id="check-update" class="small">Kiểm tra cập nhật</button></div>
       <p id="mac-line"></p>
     </details>
 

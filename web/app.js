@@ -186,6 +186,9 @@ function onMessage(m) {
   switch (m.type) {
     case 'init': {
       retry = 0;
+      // Máy chủ vừa lên bản mới: tải lại để dùng giao diện mới.
+      if (S.version && S.version !== m.version && !S.uploads.length) return location.reload();
+      S.version = m.version;
       const known = new Set(S.items.map(i => i.id)), first = S.me === null;
       Object.assign(S, { me: m.me, host: m.host, devices: m.devices, items: m.items, hub: m.hub, peers: m.peers, asleep: m.asleep });
       // File đã tới nơi trong lúc mất kết nối: bỏ dòng tiến độ, kẻo hiện hai lần.
@@ -278,6 +281,10 @@ function renderHub() {
   if (!S.hub) return;
   $('blocked').hidden = !S.hub.blocked;
   $('controlled').hidden = !S.hub.controller;
+  $('update').hidden = !S.hub.newer;
+  $('update').firstElementChild.textContent = S.hub.updating ? `Đang tải bản ${S.hub.newer}, Wool-Fi sẽ tự mở lại…` : `Có bản mới ${S.hub.newer}`;
+  $('do-update').hidden = S.hub.updating;
+  $('version').textContent = 'Phiên bản ' + S.hub.version;
   $('controlled').firstElementChild.textContent = S.hub.controller + ' đang điều khiển máy này';
   const { urls, pin } = S.hub, sel = $('url'), prev = sel.value || localStorage.getItem('url');
   sel.replaceChildren(...urls.map(u => el('option', { value: u.ip }, u.url.replace('http://', '') + (u.ts ? ' (Tailscale)' : ''))));
@@ -350,6 +357,15 @@ for (const b of permBoxes) b.onchange = async () => {
   renderConvs();
 };
 $('show-perms').onclick = () => { if (S.hub.controller_id) openConv(S.hub.controller_id); };
+$('do-update').onclick = async () => {
+  const warn = S.hub.controller ? S.hub.controller + ' đang điều khiển máy này và sẽ bị ngắt vài giây. ' : 'Các thiết bị đang kết nối sẽ bị ngắt vài giây. ';
+  if (await ask(`Cập nhật lên bản ${S.hub.newer}? ${warn}Thiết bị, mật khẩu và cài đặt được giữ nguyên.`, 'Cập nhật')) act(api('POST', '/api/update'));
+};
+$('check-update').onclick = async () => {
+  $('check-update').disabled = true;
+  await act(api('POST', '/api/update/check').then(r => { if (!r.newer) toast('Đang dùng bản mới nhất'); }));
+  $('check-update').disabled = false;
+};
 $('new-pin').onclick = () => act(api('POST', '/api/pin'));
 $('pw-set').onclick = async () => {
   // Chuẩn hoá để chữ có dấu gõ trên iPhone và Windows giống hệt nhau.

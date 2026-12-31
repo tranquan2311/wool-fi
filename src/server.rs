@@ -79,6 +79,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/password", post(set_password))
         .route("/api/unlock", post(unlock))
         .route("/api/settings", post(settings))
+        .route("/api/update", post(install_update))
+        .route("/api/update/check", post(check_update))
         .route("/api/wake/{id}", post(wake))
         .route("/api/pin", post(new_pin))
         .route("/api/qr", get(qr))
@@ -301,6 +303,36 @@ async fn settings(
         return err(StatusCode::INTERNAL_SERVER_ERROR, "Windows không cho đổi mục tự chạy");
     }
     ok()
+}
+
+/// Chỉ cửa sổ mở ngay trên máy này mới được cập nhật.
+fn auth_here(app: &App, headers: &HeaderMap, addr: SocketAddr) -> Res<()> {
+    auth_host(app, headers)?;
+    if !addr.ip().is_loopback() {
+        return err(StatusCode::FORBIDDEN, "Chỉ cập nhật được ngay trên máy đó");
+    }
+    if !crate::update::SUPPORTED {
+        return err(StatusCode::NOT_IMPLEMENTED, "Máy này chưa hỗ trợ tự cập nhật");
+    }
+    Ok(())
+}
+
+async fn check_update(State(app): S, ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap) -> Res {
+    auth_here(&app, &headers, addr)?;
+    match tokio::task::spawn_blocking(move || app.check_update()).await {
+        Ok(Ok(newer)) => Ok(Json(json!({ "newer": newer }))),
+        Ok(Err(msg)) => err(StatusCode::BAD_GATEWAY, &msg),
+        Err(_) => err(StatusCode::INTERNAL_SERVER_ERROR, "Không kiểm tra được"),
+    }
+}
+
+async fn install_update(State(app): S, ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap) -> Res {
+    auth_here(&app, &headers, addr)?;
+    match tokio::task::spawn_blocking(move || app.install_update()).await {
+        Ok(Ok(())) => ok(),
+        Ok(Err(msg)) => err(StatusCode::BAD_GATEWAY, &msg),
+        Err(_) => err(StatusCode::INTERNAL_SERVER_ERROR, "Không cập nhật được"),
+    }
 }
 
 async fn wake(State(app): S, headers: HeaderMap, Path(id): Path<String>) -> Res {

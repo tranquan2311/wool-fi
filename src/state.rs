@@ -1,6 +1,7 @@
 use crate::remote::Stop;
 use crate::system;
 use crate::tailnet::Tail;
+use crate::update::{self, Release};
 use crate::util::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -224,6 +225,13 @@ pub struct App {
     dirty: AtomicBool,
     blocked: AtomicBool,
     autostart: AtomicBool,
+    /// Bản mới hơn trên GitHub, nếu có
+    newer: Mutex<Option<Release>>,
+    updating: AtomicBool,
+    /// File mới đã tải xong, chờ thay
+    pub ready: Mutex<Option<PathBuf>>,
+    /// Bật lên khi cần thoát để thay file.
+    pub restart: Stop,
 }
 
 pub enum PairError {
@@ -302,6 +310,10 @@ impl App {
             dirty: AtomicBool::new(true),
             blocked: AtomicBool::new(false),
             autostart: AtomicBool::new(system::autostart_on()),
+            newer: Mutex::new(None),
+            updating: AtomicBool::new(false),
+            ready: Mutex::new(None),
+            restart: Stop::default(),
         })
     }
 
@@ -690,7 +702,7 @@ impl App {
         let items: Vec<Value> =
             i.items.iter().filter(|it| it.visible_to(device)).map(Item::view).collect();
         let init = json!({
-            "type": "init", "me": me.id, "host": me.host, "hub_name": self.cfg.name,
+            "type": "init", "version": update::version(), "me": me.id, "host": me.host, "hub_name": self.cfg.name,
             "devices": self.devices_view(&i), "items": items,
             "peers": self.peers_view(&i), "asleep": self.asleep_view(&i),
             "ts": self.tail_url(&i),
@@ -796,6 +808,44 @@ impl App {
         ok
     }
 
+    // ---------- Cập nhật phần mềm ----------
+
+    /// Hỏi GitHub, trả về số bản mới nếu có. Gọi trong spawn_blocking.
+    pub fn check_update(&self) -> Result<Option<String>, String> {
+        let found = update::latest()?;
+        let version = found.as_ref().map(|r| r.version.clone());
+        *self.newer.lock().unwrap_or_else(|e| e.into_inner()) = found;
+        self.push_hub(&mut self.lock());
+        Ok(version)
+    }
+
+    /// Tải bản mới rồi báo phần mềm thoát để thay file. Gọi trong spawn_blocking.
+    pub fn install_update(&self) -> Result<(), String> {
+        let live = self.lock().remote.as_ref().is_some_and(|r| r.granted && !r.stop.is_set());
+        if live && !crate::remote::host_present() {
+            return Err("Chỉ người ngồi trước máy mới cập nhật được".into());
+        }
+        let newer = self.newer.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let r = newer.ok_or("Đang dùng bản mới nhất")?;
+        if self.updating.swap(true, Ordering::SeqCst) {
+            return Err("Đang cập nhật rồi, hãy chờ một chút".into());
+        }
+        self.push_hub(&mut self.lock());
+        let got = std::env::current_exe().map_err(|e| e.to_string()).and_then(|exe| update::fetch(&r, &exe));
+        match got {
+            Ok(new) => {
+                *self.ready.lock().unwrap_or_else(|e| e.into_inner()) = Some(new);
+                self.restart.set();
+                Ok(())
+            }
+            Err(e) => {
+                self.updating.store(false, Ordering::SeqCst);
+                self.push_hub(&mut self.lock());
+                Err(e)
+            }
+        }
+    }
+
     pub fn macs(&self) -> Vec<String> {
         self.lock().macs.clone()
     }
@@ -807,6 +857,9 @@ impl App {
     fn hub_view(&self, i: &Inner) -> Value {
         json!({
             "pin": i.pin,
+            "version": update::version(),
+            "newer": self.newer.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|r| &r.version),
+            "updating": self.updating.load(Ordering::SeqCst),
             "password": i.password.is_some(),
             "blocked": self.blocked.load(Ordering::SeqCst),
             "controller": i.remote.as_ref().filter(|r| r.granted)

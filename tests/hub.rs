@@ -309,6 +309,21 @@ async fn may_chu_go_thiet_bi() {
 }
 
 #[tokio::test]
+async fn chi_may_chu_moi_cap_nhat_duoc() {
+    let h = hub().await;
+    let (host, a) = (h.host().await, h.phone("A").await);
+    for path in ["/api/update", "/api/update/check"] {
+        assert_eq!(a.req("POST", path).send().await.unwrap().status(), 403);
+        // Qua Tailscale thì không còn là ngồi trước máy.
+        let r = host.req("POST", path).header("x-forwarded-for", "100.64.0.9").send().await.unwrap();
+        assert_eq!(r.status(), 403);
+    }
+    let (_w, init) = host.ws().await;
+    assert_eq!(init["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(init["hub"]["newer"], Value::Null);
+}
+
+#[tokio::test]
 async fn khoi_dong_lai_van_nho() {
     let h = hub().await;
     let mut a = h.phone("A").await;

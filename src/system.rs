@@ -15,6 +15,7 @@ mod other {
         vec![]
     }
     pub fn attach_console() {}
+    pub fn remove_tray() {}
     pub fn show_error(msg: &str) {
         eprintln!("\nLỗi: {msg}");
     }
@@ -29,6 +30,7 @@ pub use win::*;
 mod win {
     use crate::remote::Stop;
     use std::net::Ipv4Addr;
+    use std::sync::atomic::{AtomicIsize, Ordering};
     use std::sync::{Arc, OnceLock};
     use windows::core::{w, PCWSTR};
     use windows::Win32::Foundation::*;
@@ -187,6 +189,15 @@ mod win {
     }
     static TRAY: OnceLock<Tray> = OnceLock::new();
     const WM_TRAY: u32 = WM_APP + 1;
+    static TRAY_WINDOW: AtomicIsize = AtomicIsize::new(0);
+
+    /// Gỡ biểu tượng trước khi thoát, kẻo nó nằm lại cạnh đồng hồ.
+    pub fn remove_tray() {
+        let h = TRAY_WINDOW.load(Ordering::SeqCst);
+        if let (Some(t), true) = (TRAY.get(), h != 0) {
+            unsafe { icon(HWND(h as _), t, NIM_DELETE) };
+        }
+    }
 
     unsafe fn icon(h: HWND, t: &Tray, action: NOTIFY_ICON_MESSAGE) {
         let mut d = NOTIFYICONDATAW {
@@ -265,6 +276,7 @@ mod win {
             );
             let (Ok(h), Some(t)) = (made, TRAY.get()) else { return };
             icon(h, t, NIM_ADD);
+            TRAY_WINDOW.store(h.0 as isize, Ordering::SeqCst);
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                 DispatchMessageW(&msg);

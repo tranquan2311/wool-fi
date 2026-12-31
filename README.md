@@ -3,7 +3,7 @@
 Tên ghép từ *wool* (len) và *Wi‑Fi*. Trước đây là KetNoi; dữ liệu cũ vẫn nằm ở `%LOCALAPPDATA%\KetNoi` và được dùng tiếp.
 
 Kết nối máy tính với nhau và với điện thoại qua Wi‑Fi/LAN: điều khiển từ xa, gửi file, ảnh, video, tin nhắn, liên kết.
-Không cần Internet, không cần tài khoản, điện thoại không cần cài app.
+Không cần Internet (trừ khi cập nhật), không cần tài khoản, điện thoại không cần cài app.
 
 ## Tải về
 
@@ -25,6 +25,7 @@ Wool-Fi chạy ẩn ở biểu tượng cạnh đồng hồ: bấm để mở l�
 - **Tự chạy cùng Windows**: chạy ẩn sau khi bạn đăng nhập Windows. Trước khi đăng nhập thì chưa vào từ xa được.
 - **Không cho máy ngủ**: để lúc nào cũng vào từ xa được. Màn hình vẫn tắt bình thường.
 - **Bật máy từ xa**: Wool-Fi trên một máy đang bật sẽ hiện nút **Bật máy** cho các máy từng mở Wool-Fi trong mạng mà nay đã tắt hoặc ngủ. Nếu chỉ có một máy tính thì dùng một app Wake-on-LAN trên điện thoại với địa chỉ MAC trong mục cài đặt. Máy cần bật phải hỗ trợ Wake-on-LAN (bật trong BIOS và trong card mạng) và nên cắm dây mạng; qua Wi‑Fi thường không được.
+- **Cập nhật**: khi có bản mới, cửa sổ Wool-Fi hiện nút **Cập nhật**. Bấm vào là Wool-Fi tự tải từ GitHub, kiểm tra file, thay và mở lại; dữ liệu giữ nguyên. Bản mới không chạy được thì tự quay về bản cũ. Wool-Fi hỏi GitHub mỗi ngày một lần, không cần tài khoản. Máy dùng bản 1.4.0 trở về trước phải thay file bằng tay một lần.
 
 Điện thoại không vào được: kiểm tra cùng Wi‑Fi (không phải Wi‑Fi khách), và Firewall đã cho phép Wool-Fi. Nếu Wi‑Fi nhà bạn đang đặt là "Public network", hãy đổi thành "Private network" trong Settings > Network & internet > Wi‑Fi > (tên mạng), hoặc cho phép Wool-Fi ở cả hai loại mạng.
 

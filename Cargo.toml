@@ -1,6 +1,6 @@
 [package]
 name = "ketnoi"
-version = "1.4.0"
+version = "1.5.0"
 edition = "2021"
 build = "build.rs"
 description = "Wool-Fi. Kết nối máy tính và điện thoại qua mạng nội bộ: gửi file, tin nhắn, liên kết"
@@ -19,6 +19,7 @@ if-addrs = "0.13"
 dirs = "6"
 percent-encoding = "2"
 argon2 = "0.5"
+sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 rayon = "1"

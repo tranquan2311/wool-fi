@@ -15,6 +15,7 @@ pub mod server;
 pub mod state;
 pub mod system;
 mod tailnet;
+pub mod update;
 pub mod util;
 
 use axum::serve::ListenerExt;
@@ -66,6 +67,17 @@ pub async fn serve(app: Arc<App>, listener: TcpListener) -> std::io::Result<()> 
     });
     if !local_only {
         tokio::spawn(tailnet::watch(app.clone()));
+        if update::SUPPORTED {
+            let app = app.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(15)).await;
+                loop {
+                    let a = app.clone();
+                    let ok = tokio::task::spawn_blocking(move || a.check_update().is_ok()).await.unwrap_or(false);
+                    tokio::time::sleep(Duration::from_secs(if ok { 24 * 3600 } else { 3600 })).await;
+                }
+            });
+        }
     }
     // Gửi ngay các gói nhỏ, tránh trễ khi điều khiển từ xa.
     let listener = listener.tap_io(|s| {

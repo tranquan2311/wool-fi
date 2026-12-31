@@ -300,6 +300,7 @@ function renderHub() {
   $('settings').hidden = !S.hub.settings;
   $('set-auto').checked = S.hub.autostart;
   $('set-awake').checked = S.hub.awake;
+  if (document.activeElement !== $('set-idle')) $('set-idle').value = S.hub.idle;
   $('mac-line').textContent = S.hub.mac ? 'Địa chỉ MAC, dùng để bật máy này từ xa: ' + S.hub.mac : '';
 }
 // Máy khác trong mạng: đang mở thì cho vào, từng thấy mà nay vắng thì cho bật lên.
@@ -326,6 +327,13 @@ async function wakePeer(p) {
 }
 for (const [id, key] of [['set-auto', 'autostart'], ['set-awake', 'awake']])
   $(id).onchange = async e => { await act(api('POST', '/api/settings', { [key]: e.target.checked })); renderHub(); };
+$('set-idle').onchange = async () => {
+  const idle = Math.min(1440, Math.max(0, Math.round(Number($('set-idle').value))));
+  if ($('set-idle').value !== '' && Number.isFinite(idle)) {
+    await act(api('POST', '/api/settings', { idle }).then(() => toast(idle ? `Sẽ tự ngắt sau ${idle} phút không dùng` : 'Đã tắt tự ngắt')));
+    $('set-idle').value = idle;
+  } else $('set-idle').value = S.hub.idle;
+};
 function renderQr() {
   // Tham số v chỉ để trình duyệt tải lại ảnh khi mã đổi.
   if ($('url').value) $('qr').src = `/api/qr?ip=${$('url').value}&v=${++renderQr.v}`;

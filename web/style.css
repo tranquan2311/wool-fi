@@ -66,6 +66,7 @@ input, textarea, select { width: 100%; padding: 10px 12px; border: 1px solid var
 .perms legend { float: left; width: 100%; padding: 6px 0 0; font-size: 14px; color: var(--muted); }
 .auto { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
 .auto input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.auto input[type=number] { width: 68px; height: 36px; padding: 0 8px; }
 .convs { padding: 8px; display: grid; gap: 2px; }
 .conv { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 10px; border: 0; background: none; text-align: left; }
 .conv[aria-current=true] { background: var(--sel); font-weight: 600; }

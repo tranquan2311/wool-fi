@@ -19,6 +19,9 @@ const MAX_FAILS_PER_PIN: u32 = 15;
 /// Tổng số lần sai mật khẩu từ mọi địa chỉ trước khi tạm khoá mật khẩu.
 const MAX_FAILS_PASSWORD: u32 = 20;
 const LOCKOUT: Duration = Duration::from_secs(300);
+/// Số phút không dùng thì tự ngắt điều khiển, nếu chưa chỉnh.
+const IDLE_MINUTES: u32 = 30;
+pub const MAX_IDLE_MINUTES: u32 = 24 * 60;
 const PEER_TTL: Duration = Duration::from_secs(25);
 /// Máy lâu không thấy thì thôi không hiện nút bật nữa.
 const KNOWN_TTL_MS: u64 = 60 * 24 * 3_600_000;
@@ -148,6 +151,8 @@ struct Saved {
     #[serde(default)]
     awake: bool,
     #[serde(default)]
+    idle: Option<u32>,
+    #[serde(default)]
     known: HashMap<String, Known>,
 }
 
@@ -163,6 +168,8 @@ struct Remote {
     granted: bool,
     stop: Arc<Stop>,
     perms: Arc<Mutex<Perms>>,
+    /// Lần cuối bên điều khiển thao tác
+    used: Instant,
 }
 
 struct Peer {
@@ -195,6 +202,8 @@ pub struct Inner {
     password_fails: (u32, Instant),
     /// Không cho máy ngủ khi phần mềm đang chạy
     awake: bool,
+    /// Số phút không dùng thì tự ngắt điều khiển; 0 là không tự ngắt
+    idle: u32,
     known: HashMap<String, Known>,
     macs: Vec<String>,
     /// None: máy không cài Tailscale
@@ -304,6 +313,7 @@ impl App {
                 password: saved.password,
                 password_fails: (0, Instant::now()),
                 awake: saved.awake,
+                idle: saved.idle.unwrap_or(IDLE_MINUTES).min(MAX_IDLE_MINUTES),
                 known: saved.known,
             }),
             uploads: Mutex::new(HashMap::new()),
@@ -334,6 +344,7 @@ impl App {
                 items: i.items.clone(),
                 password: i.password.clone(),
                 awake: i.awake,
+                idle: Some(i.idle),
                 known: i.known.clone(),
             })
         };
@@ -650,7 +661,7 @@ impl App {
         let (id, stop) = (i.next_conn, Arc::new(Stop::default()));
         i.next_conn += 1;
         let perms = Arc::new(Mutex::new(dev.perms));
-        i.remote = Some(Remote { id, device: device.into(), granted: false, stop: stop.clone(), perms: perms.clone() });
+        i.remote = Some(Remote { id, device: device.into(), granted: false, stop: stop.clone(), perms: perms.clone(), used: Instant::now() });
         Ok((id, stop, allowed, perms))
     }
 
@@ -660,12 +671,26 @@ impl App {
             return false;
         }
         match i.remote.as_mut().filter(|r| r.id == id) {
-            Some(r) => r.granted = true,
+            Some(r) => (r.granted, r.used) = (true, Instant::now()),
             None => return false,
         }
         self.push_hub(&mut i);
         self.push_devices(&mut i);
         true
+    }
+
+    pub fn remote_used(&self, device: &str) {
+        if let Some(r) = self.lock().remote.as_mut().filter(|r| r.device == device) {
+            r.used = Instant::now();
+        }
+    }
+
+    /// Còn bao nhiêu giây thì tự ngắt, trên tổng số giây. None là không tự ngắt.
+    pub fn remote_idle(&self, id: u64) -> Option<(u64, u64)> {
+        let i = self.lock();
+        let r = i.remote.as_ref().filter(|r| r.id == id && i.idle > 0)?;
+        let total = i.idle as u64 * 60;
+        Some((total.saturating_sub(r.used.elapsed().as_secs()), total))
     }
 
     pub fn remote_denied(&self, device: &str) {
@@ -801,6 +826,13 @@ impl App {
         self.push_hub(&mut i);
     }
 
+    pub fn set_idle(&self, minutes: u32) {
+        let mut i = self.lock();
+        i.idle = minutes;
+        self.mark();
+        self.push_hub(&mut i);
+    }
+
     pub fn set_autostart(&self, on: bool) -> bool {
         let ok = system::set_autostart(on);
         self.autostart.store(system::autostart_on(), Ordering::SeqCst);
@@ -872,7 +904,7 @@ impl App {
             })).collect::<Vec<_>>(),
             "tail": i.tail.as_ref().map(|t| if t.ip.is_some() { "on" } else { "off" }),
             "settings": cfg!(windows), "autostart": self.autostart.load(Ordering::SeqCst),
-            "awake": i.awake, "mac": i.macs.first(),
+            "awake": i.awake, "idle": i.idle, "mac": i.macs.first(),
         })
     }
 

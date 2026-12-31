@@ -27,6 +27,20 @@ function onPerm(m) {
   if (off.length) tip(off.length === Object.keys(PERMS).length ? 'Bạn chỉ được xem máy này.' : 'Máy đó không cho ' + off.map(k => PERMS[k]).join(', ') + '.', 6000);
   else if (was && Object.keys(PERMS).some(k => !was[k])) tip('Máy đó đã bật lại đủ quyền.');
 }
+// Lâu không dùng: máy kia báo trước khi tự ngắt, chạm vào trang là tiếp tục.
+let idleTimer = 0;
+function onIdle(left) {
+  clearInterval(idleTimer);
+  idleTimer = 0;
+  $('idle').hidden = left == null;
+  if (left == null) return;
+  const end = performance.now() + left * 1000;
+  const show = () => { $('idle').textContent = `Sắp ngắt vì không dùng, còn ${Math.max(0, Math.round((end - performance.now()) / 1000))} giây. Chạm hoặc di chuột để tiếp tục.`; };
+  show();
+  idleTimer = setInterval(show, 1000);
+}
+for (const ev of ['pointerdown', 'pointermove', 'touchstart', 'keydown', 'wheel'])
+  addEventListener(ev, () => { if (idleTimer) { onIdle(null); send({ t: 'here' }); } }, { capture: true, passive: true });
 function onBusy(on) { R.busy = on; if (!on) $('busy').hidden = true; }
 function cover(msg, again) {
   $('cover').hidden = msg === null;
@@ -34,11 +48,12 @@ function cover(msg, again) {
   $('again').hidden = !again;
   $('gate').hidden = true;
 }
-function finish(msg) { over = true; R.live = false; cover(msg, true); }
+function finish(msg) { onIdle(null); over = true; R.live = false; cover(msg, true); }
 function connect() {
   over = false;
   R.locked = false;
   onBusy(false);
+  onIdle(null);
   const s = ws = new WebSocket(wsUrl('/api/remote'));
   s.binaryType = 'arraybuffer';
   let chain = Promise.resolve();
@@ -70,6 +85,7 @@ function connect() {
     else if (m.t === 'clip') onClip(m.s);
     else if (m.t === 'perm') onPerm(m);
     else if (m.t === 'busy') onBusy(m.on);
+    else if (m.t === 'idle') onIdle(m.left);
     else if (m.t === 'nosound') tip('Máy đó chưa có loa hoặc tai nghe nên không có tiếng.', 5000);
   };
   s.onclose = async () => {
@@ -132,7 +148,8 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => {
 
 // ---------- Vẽ lên màn hình máy kia ----------
 // Nét vẽ nằm ở máy kia và quay về theo hình. Ở đây chỉ vẽ tạm nét vừa kéo để không thấy trễ.
-let drawing = false, stroke = null, recent = [], batch = [], pen = 'ff3b30';
+let drawing = false, stroke = null, recent = [], batch = [], pen = 'ff3b30', tool = 'pen';
+const bold = () => $('bold').getAttribute('aria-pressed') === 'true';
 function paintPad() {
   const c = $('pad'), k = devicePixelRatio || 1, w = stage.clientWidth, h = stage.clientHeight;
   if (c.hidden) return;
@@ -152,7 +169,10 @@ function paintPad() {
 }
 function flushInk() {
   if (!batch.length || !stroke) return;
-  send({ t: 'd', n: !stroke.sent, c: parseInt(stroke.c, 16), w: stroke.w, p: batch });
+  if (stroke.rub) send({ t: 'erase', n: !stroke.sent, p: stroke.last ? [...stroke.last, ...batch] : batch });
+  else send({ t: 'd', n: !stroke.sent, c: parseInt(stroke.c, 16), w: stroke.w, p: batch });
+  // Nối với điểm trước để tẩy nhanh tay không bị sót.
+  stroke.last = batch.slice(-2);
   stroke.sent = true;
   batch = [];
   paintPad();
@@ -174,12 +194,50 @@ function endInk() {
   // Chờ nét thật quay về theo hình rồi mới bỏ nét tạm.
   setTimeout(() => { recent = recent.filter(r => r !== s); paintPad(); }, 1500);
 }
+// ---------- Viết chữ ----------
+let noteAt = null;
+function endNote(keep = true) {
+  if (!noteAt) return;
+  const at = noteAt, s = $('note').value.trim();
+  noteAt = null;
+  $('note').hidden = true;
+  $('note').value = '';
+  if (keep && s) send({ t: 'text', x: at[0], y: at[1], c: parseInt(pen, 16), w: bold() ? 64 : 36, s });
+  if (!R.touch) stage.focus();
+}
+// Dùng click chứ không phải pointerdown: iPhone chỉ mở bàn phím từ click.
+$('pad').addEventListener('click', e => {
+  e.stopPropagation();
+  if (tool !== 'text' || !R.live || !R.w) return;
+  endNote();
+  const { clientX, clientY } = spot(e), x = clientX - stage.offsetLeft, y = clientY - stage.offsetTop;
+  noteAt = [(x - R.ox) / R.w, (y - R.oy) / R.h].map(v => Math.min(1, Math.max(0, v)));
+  const n = $('note'), left = Math.max(0, Math.min(x, stage.clientWidth - 170));
+  Object.assign(n.style, {
+    left: left + 'px', top: Math.max(0, Math.min(y, stage.clientHeight - 40)) + 'px', color: '#' + pen,
+    width: Math.min(420, stage.clientWidth - left - 8) + 'px',
+    fontSize: Math.max(16, (bold() ? 64 : 36) * R.h / 1080) + 'px',
+  });
+  n.hidden = false;
+  n.focus();
+});
+// Phím gõ vào ô chữ không được gửi sang máy kia.
+for (const ev of ['keydown', 'keyup', 'paste', 'pointerdown', 'pointermove', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'touchend'])
+  $('note').addEventListener(ev, e => e.stopPropagation());
+$('note').addEventListener('keydown', e => {
+  if (e.isComposing) return;
+  if (e.key === 'Enter') { e.preventDefault(); endNote(); }
+  else if (e.key === 'Escape') { e.preventDefault(); endNote(false); }
+});
+$('note').addEventListener('blur', () => endNote());
+
 $('pad').addEventListener('pointerdown', e => {
+  if (tool === 'text') return;
   e.preventDefault();
-  if (stroke || e.button || !R.live || !R.w) return;
+  if (tool === 'text' || stroke || e.button || !R.live || !R.w) return;
   $('pad').setPointerCapture(e.pointerId);
-  stroke = { id: e.pointerId, c: pen, w: $('bold').getAttribute('aria-pressed') === 'true' ? 12 : 5, p: [], sent: false };
-  recent.push(stroke);
+  stroke = { id: e.pointerId, c: pen, w: bold() ? 12 : 5, p: [], sent: false, rub: tool === 'erase' };
+  if (stroke.rub) recent = []; else recent.push(stroke);
   inkTo(e);
   flushInk();
 });
@@ -191,10 +249,20 @@ $('pad').addEventListener('pointermove', e => {
 for (const ev of ['pointerup', 'pointercancel']) $('pad').addEventListener(ev, e => { if (stroke?.id === e.pointerId) endInk(); });
 // Đang vẽ thì không gửi chuột sang máy kia; lăn chuột vẫn cuộn được.
 for (const ev of ['pointerdown', 'pointermove', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'touchend', 'touchcancel'])
-  $('pad').addEventListener(ev, e => { if (e.cancelable && ev.startsWith('touch')) e.preventDefault(); e.stopPropagation(); }, { passive: false });
+  $('pad').addEventListener(ev, e => { if (e.cancelable && ev.startsWith('touch') && tool !== 'text') e.preventDefault(); e.stopPropagation(); }, { passive: false });
+function setTool(t) {
+  endInk();
+  endNote();
+  tool = t;
+  $('type').setAttribute('aria-pressed', String(t === 'text'));
+  $('rub').setAttribute('aria-pressed', String(t === 'erase'));
+  $('pad').style.cursor = t === 'text' ? 'text' : t === 'erase' ? 'cell' : 'crosshair';
+}
+$('type').onclick = () => setTool(tool === 'text' ? 'pen' : 'text');
+$('rub').onclick = () => setTool(tool === 'erase' ? 'pen' : 'erase');
 function setDraw(on) {
   if (drawing === on) return;
-  endInk();
+  setTool('pen');
   drawing = on;
   $('pad').hidden = $('pens').hidden = !on;
   for (const id of ['draw', 'menu-draw']) $(id).setAttribute('aria-pressed', String(on));
@@ -205,13 +273,15 @@ $('draw').onclick = $('menu-draw').onclick = () => setDraw(!drawing);
 for (const b of document.querySelectorAll('[data-ink]')) {
   b.style.setProperty('--ink', '#' + b.dataset.ink);
   b.onclick = () => {
+    if (tool === 'erase') setTool('pen');
     pen = b.dataset.ink;
+    $('note').style.color = '#' + pen;
     for (const o of document.querySelectorAll('[data-ink]')) o.setAttribute('aria-pressed', String(o === b));
   };
 }
 $('bold').onclick = () => $('bold').setAttribute('aria-pressed', String($('bold').getAttribute('aria-pressed') !== 'true'));
-$('undo').onclick = () => { endInk(); recent.pop(); paintPad(); send({ t: 'undo' }); };
-$('wipe').onclick = () => { endInk(); recent = []; paintPad(); send({ t: 'wipe' }); };
+$('undo').onclick = () => { endNote(false); endInk(); recent.pop(); paintPad(); send({ t: 'undo' }); };
+$('wipe').onclick = () => { endNote(false); endInk(); recent = []; paintPad(); send({ t: 'wipe' }); };
 
 // ---------- Âm thanh ----------
 // Mặc định bật. Trình duyệt chỉ cho phát tiếng sau khi người dùng chạm hoặc gõ phím trong trang,
@@ -573,7 +643,7 @@ $('show-keys').onclick = () => {
   $('keys').hidden = !$('keys').hidden;
   $('show-keys').setAttribute('aria-expanded', String(!$('keys').hidden));
 };
-$('monitor').onclick = () => { endInk(); recent = []; paintPad(); R.want = (R.mon + 1) % R.mons; send({ t: 'mon', i: R.want }); };
+$('monitor').onclick = () => { endNote(false); endInk(); recent = []; paintPad(); R.want = (R.mon + 1) % R.mons; send({ t: 'mon', i: R.want }); };
 $('mode').onclick = () => {
   const fast = $('mode').getAttribute('aria-pressed') !== 'true';
   $('mode').setAttribute('aria-pressed', String(fast));

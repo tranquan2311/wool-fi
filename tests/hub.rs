@@ -457,6 +457,27 @@ async fn bat_tat_quyen_cua_thiet_bi() {
 
 #[cfg(windows)]
 #[tokio::test]
+async fn chinh_so_phut_tu_ngat() {
+    let h = hub().await;
+    let (host, a) = (h.host().await, h.phone("Duoc phep").await);
+    let set = |d: &Dev, n: u32| d.req("POST", "/api/settings").json(&json!({"idle": n})).send();
+    let (_w, init) = host.ws().await;
+    assert_eq!(init["hub"]["idle"], 30, "mặc định 30 phút");
+    assert_eq!(set(&a, 5).await.unwrap().status(), 403);
+    assert_eq!(set(&host, 1441).await.unwrap().status(), 400);
+    assert_eq!(set(&host, 0).await.unwrap().status(), 200);
+    let (_r, _) = remote(&a).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let (_w, init) = host.ws().await;
+    assert_eq!((&init["hub"]["idle"], &init["hub"]["controller"]), (&json!(0), &json!("Duoc phep")));
+    // Khởi động lại vẫn nhớ, kể cả số 0.
+    h.app.save();
+    let saved = std::fs::read_to_string(h.dir.join("data/state.json")).unwrap();
+    assert!(saved.contains(r#""idle":0"#), "{saved}");
+}
+
+#[cfg(windows)]
+#[tokio::test]
 async fn mat_khau_co_dinh() {
     let h = hub().await;
     let (host, a) = (h.host().await, h.phone("La").await);

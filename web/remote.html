@@ -17,6 +17,7 @@
   <canvas id="screen"></canvas>
   <svg id="cursor" width="14" height="14" viewBox="1 0 21 21" hidden><path d="M2 1v17l4.5-4.2 3 6.7 3-1.3-3-6.6H16z" fill="#fff" stroke="#000" stroke-width="2"/></svg>
   <canvas id="pad" hidden></canvas>
+  <input id="note" maxlength="500" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" aria-label="Chữ sẽ hiện trên máy kia" placeholder="Gõ chữ, Enter để xong" hidden>
 </div>
 <textarea id="kbd" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Gõ chữ vào máy từ xa"></textarea>
 
@@ -26,7 +27,9 @@
   <button data-ink="ffcc00" class="ink" aria-pressed="false">Vàng</button>
   <button data-ink="34c759" class="ink" aria-pressed="false">Xanh lá</button>
   <button data-ink="0a84ff" class="ink" aria-pressed="false">Xanh dương</button>
-  <button id="bold" aria-pressed="false">Nét đậm</button>
+  <button id="type" aria-pressed="false">Chữ</button>
+  <button id="rub" aria-pressed="false">Tẩy</button>
+  <button id="bold" aria-pressed="false">Đậm</button>
   <button id="undo">Hoàn tác</button>
   <button id="wipe">Xoá hết</button>
 </div>
@@ -80,6 +83,7 @@
 <input type="file" id="dir" webkitdirectory hidden>
 <div id="xfer" class="tip xfer" role="status" hidden><span id="xfer-text"></span><button id="xfer-btn"></button></div>
 <div id="busy" class="tip busy" role="status" hidden>Máy đó đang có người dùng. Chờ họ dừng tay 1 giây.</div>
+<div id="idle" class="tip busy" role="alert" hidden></div>
 <div id="tip" class="tip" role="status" hidden></div>
 <button id="clip" class="tip clip" hidden>Sao chép về thiết bị này</button>
 <script src="/common.js"></script>

@@ -94,6 +94,10 @@ mod win {
         D { n: bool, c: u32, w: f32, p: Vec<f32> },
         Undo,
         Wipe,
+        Text { x: f32, y: f32, c: u32, w: f32, s: String },
+        Erase { n: bool, p: Vec<f32> },
+        /// Còn đó: người dùng vừa chạm vào trang khi được báo sắp ngắt
+        Here,
         Bye,
     }
 
@@ -209,6 +213,12 @@ mod win {
             std::thread::spawn(move || crate::notice::banner(&name, stop, shared));
         }
 
+        // Chỉ giữ tham chiếu yếu, để luồng gửi vẫn tự kết thúc khi phiên dừng.
+        let notice = out_tx.downgrade();
+        let mut warned = false;
+        let mut heard = Instant::now();
+        let mut tick = tokio::time::interval(Duration::from_secs(1));
+        let mut reason = "Phiên điều khiển đã được ngắt từ máy đó".to_string();
         drop(out_tx);
         let (mut tx, mut rx) = ws.split();
         let mut writer = tokio::spawn(async move {
@@ -233,13 +243,39 @@ mod win {
             tokio::select! {
                 _ = stop.wait() => break,
                 _ = &mut writer => return,
-                got = tokio::time::timeout(Duration::from_secs(20), rx.next()) => {
+                _ = tick.tick() => {
+                    // Trình duyệt trả lời ping mỗi 5 giây; im lặng lâu là đã rớt mạng.
+                    if heard.elapsed() > Duration::from_secs(20) {
+                        return;
+                    }
+                    let (left, total) = app.remote_idle(id).unwrap_or((u64::MAX, 0));
+                    if left == 0 {
+                        reason = format!("Đã tự ngắt vì không dùng trong {} phút", total / 60);
+                        slot.resumable = false;
+                        stop.set();
+                        break;
+                    }
+                    let warn = left <= (total / 2).min(60);
+                    if warn != warned {
+                        let v = json!({"t": "idle", "left": warn.then_some(left)});
+                        if notice.upgrade().is_some_and(|n| n.try_send(Out::Text(v.to_string())).is_ok()) {
+                            warned = warn;
+                        }
+                    }
+                }
+                got = rx.next() => {
+                    heard = Instant::now();
                     let msg = match got {
-                        Ok(Some(Ok(Message::Text(t)))) => t,
-                        Ok(Some(Ok(Message::Close(_)))) | Ok(Some(Err(_))) | Ok(None) | Err(_) => return,
+                        Some(Ok(Message::Text(t))) => t,
+                        Some(Ok(Message::Close(_))) | Some(Err(_)) | None => return,
                         _ => continue,
                     };
-                    let _ = match serde_json::from_str::<In>(&msg) {
+                    let msg = serde_json::from_str::<In>(&msg);
+                    // Hồi đáp khung hình là tự động, không tính là đang dùng.
+                    if !matches!(msg, Ok(In::A | In::Release) | Err(_)) {
+                        app.remote_used(&dev.id);
+                    }
+                    let _ = match msg {
                         Ok(In::A) => ctl_tx.send(Ctl::Ack).is_ok(),
                         Ok(In::Mon { i }) => ctl_tx.send(Ctl::Mon(i)).is_ok(),
                         Ok(In::Mode { fast }) => ctl_tx.send(Ctl::Mode(fast)).is_ok(),
@@ -252,6 +288,11 @@ mod win {
                         }
                         Ok(In::Undo) => ink_tx.send(Ink::Undo).is_ok(),
                         Ok(In::Wipe) => ink_tx.send(Ink::Wipe).is_ok(),
+                        Ok(In::Text { x, y, c, w, s }) => {
+                            ink_tx.send(Ink::Text { x, y, color: c, size: w, text: s }).is_ok()
+                        }
+                        Ok(In::Erase { n, p }) => ink_tx.send(Ink::Erase { new: n, points: p }).is_ok(),
+                        Ok(In::Here) => true,
                         Ok(In::Bye) => {
                             slot.resumable = false;
                             return;
@@ -265,7 +306,7 @@ mod win {
         // Dừng từ phía máy này: báo cho bên kia biết là chủ ý, không phải rớt mạng.
         drop((ctl_tx, in_tx, ink_tx));
         if let Ok(Ok(mut tx)) = tokio::time::timeout(Duration::from_secs(3), writer).await {
-            let _ = tx.send(text(json!({"t": "end", "msg": "Phiên điều khiển đã được ngắt từ máy đó"}))).await;
+            let _ = tx.send(text(json!({"t": "end", "msg": reason}))).await;
             let _ = tx.close().await;
         }
     }

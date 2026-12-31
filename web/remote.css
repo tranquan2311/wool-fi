@@ -6,6 +6,7 @@ body { height: var(--vh, 100dvh); display: flex; flex-direction: column; }
 #screen { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 #cursor { position: absolute; left: 0; top: 0; pointer-events: none; }
 #pad { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+#note { position: absolute; min-width: 160px; margin: 0; padding: 0 4px; border: 1px dashed currentColor; border-radius: 4px; background: #0c110fcc; font: 600 16px/1.35 "Segoe UI", system-ui, sans-serif; outline: 0; }
 .ink::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; border-radius: 50%; background: var(--ink); vertical-align: -2px; }
 /* Phải hiện diện để bàn phím điện thoại bật lên, nhưng không che màn hình. */
 #kbd { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; resize: none; pointer-events: none; }
@@ -48,4 +49,6 @@ body.rot { position: fixed; left: 0; top: 0; width: var(--vh, 100dvh); height: 1
 .xfer button { background: none; border-color: #9db0a5; }
 .clip { top: 12px; bottom: auto; border: 0; font-weight: 600; }
 .clip:hover { background: #fff; }
+/* Điện thoại dọc: chỉ còn chấm màu, để Chữ và Tẩy không bị khuất. */
+@media (max-width: 700px) { .ink { font-size: 0; } .ink::before { width: 18px; height: 18px; margin: 0; } }
 @media (pointer: fine) { #show-kbd { display: none; } button { min-height: 34px; } }

@@ -1,4 +1,4 @@
-use crate::state::{App, Device, PairError, PermsChange, Upload};
+use crate::state::{App, Device, PairError, PermsChange, Upload, MAX_IDLE_MINUTES};
 use crate::util::*;
 use axum::body::Body;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
@@ -284,6 +284,7 @@ async fn unlock(
 struct SettingsReq {
     autostart: Option<bool>,
     awake: Option<bool>,
+    idle: Option<u32>,
 }
 
 async fn settings(
@@ -295,6 +296,12 @@ async fn settings(
     auth_host(&app, &headers)?;
     if !addr.ip().is_loopback() {
         return err(StatusCode::FORBIDDEN, "Chỉ đổi được ngay trên máy đó");
+    }
+    if let Some(minutes) = r.idle {
+        if minutes > MAX_IDLE_MINUTES {
+            return err(StatusCode::BAD_REQUEST, "Số phút tự ngắt phải từ 0 tới 1440");
+        }
+        app.set_idle(minutes);
     }
     if let Some(on) = r.awake {
         app.set_awake(on);
@@ -638,6 +645,8 @@ async fn upload_chunk(
     let d = auth(&app, &headers)?;
     may_send(&d)?;
     let up = find_upload(&app, &id, &d.id)?;
+    // Đang gửi file cũng là đang dùng, đừng tự ngắt.
+    app.remote_used(&d.id);
     if up.done.load(Ordering::SeqCst) {
         return Ok(Json(status_json(&id, &up)));
     }

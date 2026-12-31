@@ -71,6 +71,8 @@
       <summary>Cài đặt máy này</summary>
       <label class="auto"><input type="checkbox" id="set-auto"> Tự chạy cùng Windows</label>
       <label class="auto"><input type="checkbox" id="set-awake"> Không cho máy ngủ</label>
+      <label class="auto">Tự ngắt khi không dùng sau <input type="number" id="set-idle" min="0" max="1440" step="1" inputmode="numeric" aria-describedby="idle-note"> phút</label>
+      <p id="idle-note">Tính khi bên điều khiển không thao tác gì. Để 0 là không tự ngắt.</p>
       <div class="pin-row"><span id="version"></span><button id="check-update" class="small">Kiểm tra cập nhật</button></div>
       <p id="mac-line"></p>
     </details>

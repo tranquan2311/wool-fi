@@ -385,6 +385,11 @@ async fn dieu_khien_phai_duoc_phep() {
     let (_hw, init) = host.ws().await;
     assert_eq!(init["hub"]["controller"], "Duoc phep");
 
+    // Máy chủ gọi được bên điều khiển; bên điều khiển không tự gọi mình được.
+    assert_eq!(b.req("POST", "/api/remote/ping").send().await.unwrap().status(), 403);
+    assert_eq!(host.req("POST", "/api/remote/ping").send().await.unwrap().status(), 200);
+    while remote_text(&mut wb).await["t"] != "call" {}
+
     // Chỉ máy chủ được ngắt và cấp quyền.
     assert_eq!(b.req("DELETE", "/api/remote").send().await.unwrap().status(), 403);
     let (_aw, ia) = a.ws().await;
@@ -394,6 +399,7 @@ async fn dieu_khien_phai_duoc_phep() {
     assert_eq!(remote_text(&mut wb).await["t"], "end");
     drop(wb);
     tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(host.req("POST", "/api/remote/ping").send().await.unwrap().status(), 409);
 
     // Được cấp quyền lâu dài thì vào thẳng, bị gỡ thì đứt ngay.
     assert_eq!(host.req("POST", &path).json(&json!({"allow": true})).send().await.unwrap().status(), 200);

@@ -352,6 +352,11 @@ $('toggle-connect').onclick = () => {
   $('toggle-connect').textContent = open ? 'Đóng' : 'Thêm thiết bị';
 };
 if (!matchMedia('(pointer: coarse)').matches) $('control').target = '_blank';
+$('ping-remote').onclick = () => {
+  $('ping-remote').disabled = true;
+  setTimeout(() => { $('ping-remote').disabled = false; }, 2000);
+  act(api('POST', '/api/remote/ping').then(() => toast('Đã gọi ' + S.hub.controller)));
+};
 $('stop-remote').onclick = () => act(api('DELETE', '/api/remote'));
 $('auto-box').onchange = async e => {
   const d = S.devices.find(x => x.id === S.conv), allow = e.target.checked;

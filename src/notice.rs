@@ -38,16 +38,30 @@ pub fn ask(name: &str) -> bool {
     }
 }
 
-/// Lần cuối bên điều khiển bấm Ping; nhãn đổi màu trong chốc lát để người ngồi trước máy thấy.
-static PINGED: Mutex<Option<Instant>> = Mutex::new(None);
+/// Tin hiện trên nhãn trong chốc lát, thay cho dòng "đang xem".
+#[derive(Clone, Copy, PartialEq)]
+pub enum Say {
+    /// Bên điều khiển gọi người ngồi trước máy này
+    Called,
+    /// Máy này vừa gọi bên điều khiển: đang chờ, đã kêu, hoặc chỉ hiện được chữ
+    Calling,
+    Rang,
+    Muted,
+}
+static SAY: Mutex<Option<(Instant, Say)>> = Mutex::new(None);
 
-pub fn ping() {
-    *PINGED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+pub fn say(what: Say) {
+    *SAY.lock().unwrap_or_else(|e| e.into_inner()) = Some((Instant::now(), what));
 }
 
-fn pinged() -> bool {
-    let at = *PINGED.lock().unwrap_or_else(|e| e.into_inner());
-    at.is_some_and(|t| t.elapsed() < Duration::from_secs(6))
+fn saying() -> Option<Say> {
+    let s = *SAY.lock().unwrap_or_else(|e| e.into_inner());
+    s.filter(|(t, _)| t.elapsed() < Duration::from_secs(6)).map(|(_, w)| w)
+}
+
+/// Phần bên phải nhãn là nút Ping.
+fn ping_width(w: i32) -> i32 {
+    w / 6
 }
 
 struct Data {
@@ -56,6 +70,8 @@ struct Data {
     stop: Arc<Stop>,
     /// Màn hình bên điều khiển đang xem; nhãn chạy theo màn hình đó.
     shown: Shared,
+    /// Gọi bên điều khiển
+    ping: Box<dyn Fn()>,
     place: (i32, i32, i32, i32),
 }
 
@@ -67,11 +83,14 @@ impl Data {
         let i = seen.and_then(|s| mons.iter().position(|m| *m == s)).unwrap_or(0);
         let Some(m) = mons.get(i) else { return false };
         let what = if mons.len() > 1 { format!("đang xem màn hình {}", i + 1) } else { "đang điều khiển".into() };
-        let text = if pinged() {
-            wide(&format!("{} đang gọi bạn!", self.name))
-        } else {
-            wide(&format!("{} {what}. Bấm để ngắt", self.name))
-        };
+        let n = &self.name;
+        let text = wide(&match saying() {
+            Some(Say::Called) => format!("{n} đang gọi bạn!"),
+            Some(Say::Calling) => format!("Đang gọi {n}…"),
+            Some(Say::Rang) => format!("Đã đổ chuông bên {n}"),
+            Some(Say::Muted) => format!("{n} chưa bật tiếng, đã hiện thông báo"),
+            None => format!("{n} {what}. Bấm để ngắt"),
+        });
         let h = MonitorFromPoint(POINT { x: m.x + m.w / 2, y: m.y + m.h / 2 }, MONITOR_DEFAULTTONEAREST);
         let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
         if !GetMonitorInfoW(h, &mut info).as_bool() {
@@ -80,7 +99,7 @@ impl Data {
         let (mut dpi, mut y) = (96, 96);
         let _ = GetDpiForMonitor(h, MDT_EFFECTIVE_DPI, &mut dpi, &mut y);
         let (area, dpi) = (info.rcWork, dpi.max(96) as i32);
-        let (w, h) = (420 * dpi / 96, 34 * dpi / 96);
+        let (w, h) = (504 * dpi / 96, 34 * dpi / 96);
         let place = (area.right - w - 12, area.bottom - h - 12, w, h);
         let changed = place != self.place || text != self.text;
         (self.place, self.text) = (place, text);
@@ -97,7 +116,7 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 let dc = BeginPaint(h, &mut ps);
                 let mut r = RECT::default();
                 let _ = GetClientRect(h, &mut r);
-                let bg = CreateSolidBrush(COLORREF(if pinged() { 0x001A4FC4 } else { 0x00506B0B }));
+                let bg = CreateSolidBrush(COLORREF(if saying() == Some(Say::Called) { 0x001A4FC4 } else { 0x00506B0B }));
                 FillRect(dc, &r, bg);
                 let _ = DeleteObject(bg.into());
                 SetBkMode(dc, TRANSPARENT);
@@ -107,12 +126,21 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                     CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, 0, w!("Segoe UI"),
                 );
                 let old = SelectObject(dc, font.into());
+                let side = RECT { left: r.right - ping_width(r.right), ..r };
+                let bg = CreateSolidBrush(COLORREF(0x00324A0A));
+                FillRect(dc, &side, bg);
+                let _ = DeleteObject(bg.into());
+                let center = DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX;
+                let mut label = wide("Ping");
+                label.pop();
+                DrawTextW(dc, &mut label, &mut { side }, center);
+                (r.left, r.right) = (r.bottom / 4, side.left - r.bottom / 4);
                 let n = (*data).text.len() - 1;
                 DrawTextW(
                     dc,
                     &mut (&mut (*data).text)[..n],
                     &mut r,
-                    DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX,
+                    center | DT_END_ELLIPSIS,
                 );
                 SelectObject(dc, old);
                 let _ = DeleteObject(font.into());
@@ -120,9 +148,13 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 return LRESULT(0);
             }
             WM_LBUTTONUP => {
-                // Đang gọi thì bấm vào chỉ là "đã biết", không ngắt nhầm.
-                let mut at = PINGED.lock().unwrap_or_else(|e| e.into_inner());
-                if at.take().is_none_or(|t| t.elapsed() >= Duration::from_secs(6)) {
+                let (x, w) = ((lp.0 & 0xFFFF) as i16 as i32, (*data).place.2);
+                if x >= w - ping_width(w) {
+                    ((*data).ping)();
+                } else if saying().is_some() {
+                    // Đang hiện tin thì bấm vào chỉ là "đã biết", không ngắt nhầm.
+                    *SAY.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                } else {
                     (*data).stop.set();
                 }
                 return LRESULT(0);
@@ -153,7 +185,7 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
 }
 
 /// Hiện nhãn cho tới khi phiên kết thúc; bấm vào nhãn là ngắt. Chạy trên luồng riêng.
-pub fn banner(name: &str, stop: Arc<Stop>, shown: Shared) {
+pub fn banner(name: &str, stop: Arc<Stop>, shown: Shared, ping: impl Fn() + 'static) {
     screen::use_real_pixels();
     unsafe {
         let Ok(module) = GetModuleHandleW(None) else { return };
@@ -165,7 +197,7 @@ pub fn banner(name: &str, stop: Arc<Stop>, shown: Shared) {
             ..Default::default()
         };
         RegisterClassW(&class);
-        let mut data = Data { name: name.into(), text: wide(""), stop, shown, place: (0, 0, 420, 34) };
+        let mut data = Data { name: name.into(), text: wide(""), stop, shown, ping: Box::new(ping), place: (0, 0, 504, 34) };
         data.update();
         let (x, y, w, h) = data.place;
         let data = Box::into_raw(Box::new(data));

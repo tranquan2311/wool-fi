@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, Notify};
 
 const MAX_ITEMS: usize = 1000;
 const MAX_FAILS_PER_IP: u32 = 5;
@@ -241,6 +241,8 @@ pub struct App {
     pub ready: Mutex<Option<PathBuf>>,
     /// Bật lên khi cần thoát để thay file.
     pub restart: Stop,
+    /// Người ngồi trước máy bấm Ping: phiên đang chạy sẽ làm bên điều khiển kêu chuông.
+    pub call: Notify,
 }
 
 pub enum PairError {
@@ -324,6 +326,7 @@ impl App {
             updating: AtomicBool::new(false),
             ready: Mutex::new(None),
             restart: Stop::default(),
+            call: Notify::new(),
         })
     }
 
@@ -705,6 +708,15 @@ impl App {
             self.push_hub(&mut i);
             self.push_devices(&mut i);
         }
+    }
+
+    /// Gọi bên đang điều khiển. false nếu không có ai.
+    pub fn remote_call(&self) -> bool {
+        let live = self.lock().remote.as_ref().is_some_and(|r| r.granted && !r.stop.is_set());
+        if live {
+            self.call.notify_one();
+        }
+        live
     }
 
     pub fn remote_stop(&self) {

@@ -58,6 +58,7 @@ mod win {
     use super::*;
     use crate::ink::Ink;
     use crate::input::Injector;
+    use crate::notice::Say;
     use crate::screen::{self, Capturer, Grab, Monitor};
     use crate::state::Perms;
     use axum::extract::ws::Message;
@@ -100,6 +101,8 @@ mod win {
         Here,
         /// Đổ chuông ở máy này
         Ping,
+        /// Trả lời khi máy này gọi: bên kia có phát được chuông không
+        Called { heard: bool },
         Bye,
     }
 
@@ -211,8 +214,8 @@ mod win {
             });
         }
         if app.cfg.banner {
-            let (name, stop) = (dev.name.clone(), stop.clone());
-            std::thread::spawn(move || crate::notice::banner(&name, stop, shared));
+            let (name, stop, app) = (dev.name.clone(), stop.clone(), app.clone());
+            std::thread::spawn(move || crate::notice::banner(&name, stop, shared, move || _ = app.remote_call()));
         }
 
         // Chỉ giữ tham chiếu yếu, để luồng gửi vẫn tự kết thúc khi phiên dừng.
@@ -246,6 +249,12 @@ mod win {
             tokio::select! {
                 _ = stop.wait() => break,
                 _ = &mut writer => return,
+                _ = app.call.notified() => {
+                    if let Some(n) = notice.upgrade() {
+                        crate::notice::say(Say::Calling);
+                        let _ = n.try_send(Out::Text(json!({"t": "call"}).to_string()));
+                    }
+                }
                 _ = tick.tick() => {
                     // Trình duyệt trả lời ping mỗi 5 giây; im lặng lâu là đã rớt mạng.
                     if heard.elapsed() > Duration::from_secs(20) {
@@ -275,7 +284,7 @@ mod win {
                     };
                     let msg = serde_json::from_str::<In>(&msg);
                     // Hồi đáp khung hình là tự động, không tính là đang dùng.
-                    if !matches!(msg, Ok(In::A | In::Release) | Err(_)) {
+                    if !matches!(msg, Ok(In::A | In::Release | In::Called { .. }) | Err(_)) {
                         app.remote_used(&dev.id);
                     }
                     let _ = match msg {
@@ -296,10 +305,14 @@ mod win {
                         }
                         Ok(In::Erase { n, p }) => ink_tx.send(Ink::Erase { new: n, points: p }).is_ok(),
                         Ok(In::Here) => true,
+                        Ok(In::Called { heard }) => {
+                            crate::notice::say(if heard { Say::Rang } else { Say::Muted });
+                            true
+                        }
                         // Đang kêu thì thôi, không để dồn thành chuỗi.
                         Ok(In::Ping) => {
                             if !ringing.swap(true, Ordering::SeqCst) {
-                                crate::notice::ping();
+                                crate::notice::say(Say::Called);
                                 let (ringing, out) = (ringing.clone(), notice.clone());
                                 std::thread::spawn(move || {
                                     let v = json!({"t": "pinged", "heard": crate::bell::ring()});

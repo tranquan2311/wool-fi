@@ -48,7 +48,7 @@ function cover(msg, again) {
   $('again').hidden = !again;
   $('gate').hidden = true;
 }
-function finish(msg) { onIdle(null); over = true; R.live = false; cover(msg, true); }
+function finish(msg) { onIdle(null); endCall(); over = true; R.live = false; cover(msg, true); }
 function connect() {
   over = false;
   R.locked = false;
@@ -86,6 +86,7 @@ function connect() {
     else if (m.t === 'perm') onPerm(m);
     else if (m.t === 'busy') onBusy(m.on);
     else if (m.t === 'idle') onIdle(m.left);
+    else if (m.t === 'call') onCall();
     else if (m.t === 'pinged') tip(m.heard ? 'Máy kia đã đổ chuông' : 'Máy kia đang tắt tiếng hoặc không có loa, chỉ hiện thông báo trên màn hình', 4000);
     else if (m.t === 'nosound') tip('Máy đó chưa có loa hoặc tai nghe nên không có tiếng.', 5000);
   };
@@ -302,9 +303,9 @@ function syncSound() {
   if (on !== heard && R.live) { heard = on; send({ t: 'audio', on }); }
 }
 function startSound() {
-  if (!R.sound || AC?.state === 'running') return;
+  if (AC?.state === 'running') return;
   // iPhone: để có tiếng cả khi đang gạt nút im lặng.
-  if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  if (R.sound && navigator.audioSession) navigator.audioSession.type = 'playback';
   if (!AC) {
     AC = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
     AC.onstatechange = syncSound;
@@ -330,6 +331,38 @@ function playSound(buf) {
   s.start(playAt);
   playAt += b.duration;
 }
+// ---------- Máy kia gọi (Ping) ----------
+let callTimer = 0;
+const title = () => document.title.replace(/^\(!\) /, '');
+async function onCall() {
+  $('call').textContent = `${title()} đang gọi bạn!`;
+  $('call').hidden = false;
+  document.title = '(!) ' + title();
+  clearTimeout(callTimer);
+  callTimer = setTimeout(endCall, 8000);
+  navigator.vibrate?.([200, 100, 200]);
+  startSound();
+  // Chưa chạm vào trang lần nào thì trình duyệt không cho phát tiếng.
+  for (let i = 0; i < 5 && AC?.state !== 'running'; i++) await new Promise(r => setTimeout(r, 100));
+  const heard = AC?.state === 'running';
+  if (heard) for (const [at, hz] of [[0, 1318.5], [0.22, 1046.5], [0.8, 1318.5], [1.02, 1046.5]]) {
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + 0.05 + at;
+    o.frequency.value = hz;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.5, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+    o.connect(g).connect(AC.destination);
+    o.start(t);
+    o.stop(t + 0.95);
+  }
+  send({ t: 'called', heard });
+}
+function endCall() {
+  clearTimeout(callTimer);
+  $('call').hidden = true;
+  document.title = title();
+}
+$('call').onclick = endCall;
 $('sound').onclick = () => {
   R.sound = !R.sound;
   $('sound').setAttribute('aria-pressed', String(R.sound));

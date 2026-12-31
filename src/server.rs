@@ -65,6 +65,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/remote.js", get(|| asset("text/javascript; charset=utf-8", include_str!("../web/remote.js"))))
         .route("/remote.css", get(|| asset("text/css; charset=utf-8", include_str!("../web/remote.css"))))
         .route("/api/remote", get(remote_ws).delete(remote_stop))
+        .route("/api/remote/ping", post(remote_ping))
         .route("/api/device/{id}/control", post(set_control))
         .route("/api/device/{id}/perms", post(set_perms))
         .route("/api/me", get(me).post(rename))
@@ -470,6 +471,14 @@ async fn ws_loop(app: Arc<App>, device: String, mut socket: WebSocket) {
 async fn remote_ws(State(app): S, headers: HeaderMap, up: WebSocketUpgrade) -> Res<Response> {
     let d = auth(&app, &headers)?;
     Ok(up.max_message_size(2 << 20).on_upgrade(move |s| crate::remote::session(app, d, s)))
+}
+
+async fn remote_ping(State(app): S, headers: HeaderMap) -> Res {
+    auth_host(&app, &headers)?;
+    if !app.remote_call() {
+        return err(StatusCode::CONFLICT, "Không có ai đang điều khiển máy này");
+    }
+    ok()
 }
 
 async fn remote_stop(State(app): S, headers: HeaderMap) -> Res {

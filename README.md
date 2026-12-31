@@ -46,8 +46,7 @@ Máy được điều khiển phải chạy Windows và đang mở Wool-Fi. Máy
 Trên điện thoại: vuốt để di chuột, chạm để bấm, giữ để kéo; hai ngón chạm là chuột phải, vuốt là cuộn, chụm là phóng to.
 iPhone: bấm **Toàn màn hình** để xoay ngang và ẩn thanh nút (dùng được cả khi khoá xoay), nút **Phím** mở bàn phím nằm ngang cùng hình. Bàn phím này gửi phím thật, nên gõ tiếng Việt bằng Unikey/EVKey trên máy tính. Muốn ẩn luôn thanh Safari: Chia sẻ > Thêm vào MH chính, rồi mở từ màn hình chính (lần đầu phải nhập mã lại).
 **Âm thanh**: tự bật sau lần chạm hoặc bấm đầu tiên vào màn hình; bấm nút này để tắt hoặc bật lại. **Gửi file**: đưa file sang máy đó ngay trong lúc điều khiển; trên máy tính có thể kéo thả file, thư mục hoặc dán bằng Ctrl+V.
-**Ping**: máy đó kêu một hồi chuông và hiện "đang gọi bạn", để người ngồi gần biết.
-
+**Ping**: gọi nhau bằng chuông, cả hai chiều. Ở máy đang bị điều khiển, bấm **Ping** trên nhãn xanh hoặc trong cửa sổ Wool-Fi thì thiết bị đang điều khiển kêu chuông và hiện "đang gọi bạn". Bên điều khiển bấm **Ping** trên thanh nút thì máy kia kêu.
 **Vẽ**: bấm nút này rồi kéo để vẽ lên màn hình máy đó, có 4 màu, nét đậm, hoàn tác và xoá hết. **Chữ**: bấm vào một chỗ rồi gõ, Enter là xong. **Tẩy**: chạm vào nét hoặc chữ nào thì xoá nét hoặc chữ đó. Người ngồi trước máy thấy nét vẽ nhưng vẫn bấm chuột bình thường. Nét vẽ mất khi đổi màn hình hoặc khi ngắt.
 Trên máy tính: Ctrl+C / Ctrl+V dùng được qua lại giữa hai máy (chữ).
 

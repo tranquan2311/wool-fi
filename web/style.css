@@ -61,6 +61,10 @@ input, textarea, select { width: 100%; padding: 10px 12px; border: 1px solid var
 .controlled { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 16px 12px; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--badge); color: #2b2000; font-size: 14px; }
 .controlled span { flex: 1; overflow-wrap: anywhere; }
 .controlled button { background: #fff; color: #2b2000; flex: none; }
+/* Ba nút: chữ nằm riêng một hàng cho khỏi bị bóp. */
+#controlled { flex-wrap: wrap; }
+#controlled span { flex-basis: 100%; }
+#controlled button { flex: 1; }
 .chat-head > div { flex: 1; min-width: 0; }
 .perms { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; margin: 0; padding: 4px 24px; border: 0; border-bottom: 1px solid var(--line); }
 .perms legend { float: left; width: 100%; padding: 6px 0 0; font-size: 14px; color: var(--muted); }

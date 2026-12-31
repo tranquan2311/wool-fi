@@ -13,14 +13,18 @@ File chưa có chữ ký số nên Windows có thể cảnh báo: bấm **More i
 ## Cách dùng
 
 1. Mở `Wool-Fi.exe` trên máy tính. Nếu Windows Firewall hỏi, bấm cho phép.
-2. Điện thoại cùng Wi‑Fi: quét mã QR. Máy tính khác: mở địa chỉ đang hiện rồi nhập mã 6 số.
+2. Bấm dấu **+** (Thêm thiết bị). Điện thoại cùng Wi‑Fi: quét mã QR. Máy tính khác: mở địa chỉ đang hiện rồi nhập mã 6 số.
 3. Chọn "Mọi thiết bị" hoặc một thiết bị để gửi riêng. Có thể kéo thả file, dán ảnh bằng Ctrl+V.
 
 File nhận được nằm trong `Downloads\Wool-Fi` (hoặc `Downloads\KetNoi` nếu bạn đã dùng từ bản cũ). Thư mục được gói thành file .zip (tối đa 4 GB mỗi thư mục; chọn thư mục từ máy tính, không chọn được từ điện thoại).
 
 Wool-Fi chạy ẩn ở biểu tượng cạnh đồng hồ: bấm để mở lại cửa sổ, bấm chuột phải rồi chọn **Thoát** để tắt hẳn. Đóng cửa sổ thì Wool-Fi vẫn chạy.
 
+Wool-Fi có cửa sổ riêng, không mở qua trình duyệt. Trong mục **Máy khác**, bấm **Điều khiển** để vào thẳng máy đó, hoặc bấm tên máy để nhắn tin, gửi file; mỗi máy là một cửa sổ. Liên kết trong tin nhắn thì mở bằng trình duyệt của bạn. Cửa sổ dùng WebView2 có sẵn trong Windows 10 và 11; máy nào thiếu thì Wool-Fi mở bằng Edge như trước.
+
 ## Cài đặt máy này
+
+Bấm nút cài đặt cạnh tên máy.
 
 - **Tự chạy cùng Windows**: chạy ẩn sau khi bạn đăng nhập Windows. Trước khi đăng nhập thì chưa vào từ xa được.
 - **Không cho máy ngủ**: để lúc nào cũng vào từ xa được. Màn hình vẫn tắt bình thường.
@@ -35,13 +39,15 @@ Wool-Fi chạy ẩn ở biểu tượng cạnh đồng hồ: bấm để mở l�
 Máy được điều khiển phải chạy Windows và đang mở Wool-Fi. Máy điều khiển là máy tính hoặc điện thoại, chỉ cần trình duyệt.
 
 1. Kết nối tới máy đó (quét QR hoặc nhập mã), rồi bấm **Điều khiển máy này**.
-2. Người ngồi trước máy bấm **Yes**. Muốn vào khi không có ai: trên máy đó chọn thiết bị và bật "Điều khiển không cần hỏi".
-3. Hoặc đặt **mật khẩu cố định** trong cửa sổ Wool-Fi (ít nhất 8 ký tự). Thiết bị nhập đúng thì vào thẳng, không cần bấm Yes; tích "Ghi nhớ" thì lần sau không phải nhập. Đổi hoặc xoá mật khẩu sẽ huỷ mọi ghi nhớ.
+2. Người ngồi trước máy bấm **Yes**. Muốn vào khi không có ai: trên máy đó chọn thiết bị, bấm **Quyền** và bật "Điều khiển không cần hỏi".
+3. Hoặc đặt **mật khẩu cố định** trong phần cài đặt của Wool-Fi (ít nhất 8 ký tự). Thiết bị nhập đúng thì vào thẳng, không cần bấm Yes; tích "Ghi nhớ" thì lần sau không phải nhập. Đổi hoặc xoá mật khẩu sẽ huỷ mọi ghi nhớ.
 4. Ngắt bất cứ lúc nào bằng nhãn xanh ở góc dưới phải của máy đang bị điều khiển. Máy có nhiều màn hình thì nhãn nằm ở đúng màn hình bên kia đang xem.
 
-**Quyền của từng thiết bị**: trên máy bị điều khiển, chọn thiết bị trong cửa sổ Wool-Fi rồi bật hoặc tắt: di chuột và bấm nút, gõ phím, chép dán chữ, gửi file, nghe âm thanh, vẽ lên màn hình. Đổi lúc đang điều khiển cũng có hiệu lực ngay; tắt hết thì bên kia chỉ xem. Khi đang bị điều khiển, chỉ người ngồi trước máy mới bật thêm quyền được.
+**Quyền của từng thiết bị**: trên máy bị điều khiển, chọn thiết bị trong cửa sổ Wool-Fi, bấm **Quyền** rồi bật hoặc tắt: di chuột và bấm nút, gõ phím, chép dán chữ, gửi file, nghe âm thanh, vẽ lên màn hình. Đổi lúc đang điều khiển cũng có hiệu lực ngay; tắt hết thì bên kia chỉ xem. Khi đang bị điều khiển, chỉ người ngồi trước máy mới bật thêm quyền được.
 
 **Ưu tiên máy chính**: khi người ngồi trước máy đang dùng chuột hoặc phím, thao tác từ xa bị bỏ qua, tới khi họ dừng tay 1 giây.
+
+Trên máy tính, thanh nút nằm phía trên. Khi **Toàn màn hình** thì thanh nút tự ẩn, đưa chuột lên mép trên để hiện lại.
 
 Trên điện thoại: vuốt để di chuột, chạm để bấm, giữ để kéo; hai ngón chạm là chuột phải, vuốt là cuộn, chụm là phóng to.
 iPhone: bấm **Toàn màn hình** để xoay ngang và ẩn thanh nút (dùng được cả khi khoá xoay), nút **Phím** mở bàn phím nằm ngang cùng hình. Bàn phím này gửi phím thật, nên gõ tiếng Việt bằng Unikey/EVKey trên máy tính. Muốn ẩn luôn thanh Safari: Chia sẻ > Thêm vào MH chính, rồi mở từ màn hình chính (lần đầu phải nhập mã lại).
@@ -55,7 +61,7 @@ Giới hạn: không thấy màn hình khoá và hộp thoại UAC; muốn đi�
 ## Dùng khi ra ngoài (Tailscale)
 
 1. Cài Tailscale trên máy tính và điện thoại, đăng nhập **cùng một tài khoản**, bật cả hai.
-2. Trong cửa sổ Wool-Fi, ở ô địa chỉ chọn dòng có chữ **(Tailscale)**, rồi quét mã QR bằng điện thoại.
+2. Trong cửa sổ Wool-Fi, bấm dấu **+**, ở ô địa chỉ chọn dòng có chữ **(Tailscale)**, rồi quét mã QR bằng điện thoại.
 3. Lần đầu qua địa chỉ này phải nhập mã hoặc mật khẩu lại, vì trình duyệt ghi nhớ riêng cho từng địa chỉ. Nên dùng luôn địa chỉ này cả khi ở nhà.
 
 Wool-Fi tự tìm các máy tính khác đang mở Wool-Fi (cổng 47800) trong cùng tài khoản Tailscale. Tailscale mã hoá đường truyền. Dùng 4G thì tốn dung lượng, nhất là khi màn hình có video hoặc game: bấm **Ưu tiên tốc độ** để giảm bớt.

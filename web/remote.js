@@ -72,7 +72,7 @@ function connect() {
       // Nối lại sau khi rớt mạng: quay về đúng màn hình đang xem.
       if (first && R.want < R.mons && R.want !== m.mon) send({ t: 'mon', i: R.want });
       $('monitor').hidden = R.mons < 2;
-      $('monitor').textContent = `Màn hình ${m.mon + 1}/${R.mons}`;
+      $('monitor').lastElementChild.textContent = `Màn hình ${m.mon + 1}/${R.mons}`;
       if (first && $('mode').getAttribute('aria-pressed') === 'true') send({ t: 'mode', fast: true });
       if (first) { heard = false; syncSound(); }
       if (first && R.touch) tip('Vuốt để di chuột, chạm để bấm, giữ để kéo. Hai ngón: chạm là chuột phải, vuốt để cuộn, chụm để phóng to.', 6000);
@@ -280,7 +280,7 @@ $('ping').onclick = () => {
 };
 $('draw').onclick = $('menu-draw').onclick = () => setDraw(!drawing);
 for (const b of document.querySelectorAll('[data-ink]')) {
-  b.style.setProperty('--ink', '#' + b.dataset.ink);
+  b.style.setProperty('--ink-color', '#' + b.dataset.ink);
   b.onclick = () => {
     if (tool === 'erase') setTool('pen');
     pen = b.dataset.ink;
@@ -725,7 +725,17 @@ $('menu-open').onclick = () => {
   bare(false);
   if (document.fullscreenElement) document.exitFullscreen();
 };
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) bare(false); });
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement) bare(false);
+  else if (!R.touch) tip('Đưa chuột lên mép trên để hiện thanh nút', 4000);
+});
+// Toàn màn hình trên máy tính: thanh nút chỉ hiện khi chuột chạm mép trên.
+addEventListener('pointermove', e => {
+  if (!document.fullscreenElement || e.pointerType === 'touch') return;
+  const page = document.body.classList, low = $('keys').hidden ? 80 : 140;
+  if (e.clientY < 3 && !e.buttons) page.add('peek');
+  else if (e.clientY > low) page.remove('peek');
+}, { capture: true, passive: true });
 function leave() {
   over = true;
   send({ t: 'bye' });
@@ -745,6 +755,7 @@ async function begin() {
   try { me = await (await fetch('/api/me')).json(); } catch { return finish('Không kết nối được với máy đó'); }
   if (!me.paired || me.host) { location.href = '/'; return; }
   document.title = me.hub_name;
+  $('who').textContent = me.hub_name;
   R.host = me.host_id;
   if (me.can_control || !me.has_password) return connect();
   cover('Nhập mật khẩu của ' + me.hub_name);

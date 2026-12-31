@@ -5,6 +5,8 @@ use ketnoi::remote::Stop;
 use ketnoi::state::{App, Config};
 use ketnoi::{system, update};
 use ketnoi::util::computer_name;
+#[cfg(windows)]
+use ketnoi::window;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
@@ -79,7 +81,7 @@ fn local_url(port: u16, admin: &str) -> String {
     format!("http://127.0.0.1:{port}/#a={admin}")
 }
 
-/// Mở giao diện dạng cửa sổ ứng dụng bằng Edge, không có thì dùng trình duyệt mặc định.
+/// Khi máy không có WebView2: mở giao diện dạng cửa sổ ứng dụng bằng Edge, không có thì dùng trình duyệt mặc định.
 fn open_ui(url: &str) {
     if cfg!(windows) {
         for base in ["ProgramFiles(x86)", "ProgramFiles"] {
@@ -103,8 +105,8 @@ fn open_ui(url: &str) {
     }
 }
 
-/// Nếu phần mềm đang chạy sẵn thì trả về liên kết mở lại giao diện của nó.
-fn running_instance(runtime: &Path) -> Option<String> {
+/// Nếu phần mềm đang chạy sẵn thì trả về cổng và mã quản trị của nó.
+fn running_instance(runtime: &Path) -> Option<(u16, String)> {
     let v: serde_json::Value = serde_json::from_slice(&std::fs::read(runtime).ok()?).ok()?;
     let port = u16::try_from(v["port"].as_u64()?).ok()?;
     let (hub, admin) = (v["hub"].as_str()?, v["admin"].as_str()?);
@@ -114,7 +116,22 @@ fn running_instance(runtime: &Path) -> Option<String> {
     s.write_all(b"GET /api/me HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").ok()?;
     let mut body = String::new();
     s.take(8192).read_to_string(&mut body).ok()?;
-    body.contains(hub).then(|| local_url(port, admin))
+    body.contains(hub).then(|| (port, admin.to_string()))
+}
+
+/// Nhờ bản đang chạy hiện cửa sổ. Bản 1.8.0 trở về trước không biết việc này.
+fn show_running(port: u16, admin: &str) -> bool {
+    system::allow_foreground();
+    let ask = || -> std::io::Result<String> {
+        let mut s = TcpStream::connect((Ipv4Addr::LOCALHOST, port))?;
+        s.set_read_timeout(Some(Duration::from_secs(2)))?;
+        let body = serde_json::json!({ "admin": admin }).to_string();
+        write!(s, "POST /api/show HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())?;
+        let mut out = String::new();
+        s.take(8192).read_to_string(&mut out)?;
+        Ok(out)
+    };
+    ask().is_ok_and(|r| r.starts_with("HTTP/1.1 200"))
 }
 
 /// Việc còn lại sau khi đã thoát hẳn: thay file bằng bản mới tải.
@@ -122,15 +139,16 @@ struct Swap {
     exe: PathBuf,
     new: PathBuf,
     runtime: PathBuf,
+    reopen: bool,
 }
 
 async fn run() -> Result<Option<Swap>, String> {
     let args = parse_args()?;
     let runtime = args.data.join("runtime.json");
-    if let Some(url) = running_instance(&runtime) {
+    if let Some((port, admin)) = running_instance(&runtime) {
         println!("Wool-Fi đang chạy sẵn, mở lại giao diện.");
-        if args.open {
-            open_ui(&url);
+        if args.open && !show_running(port, &admin) {
+            open_ui(&local_url(port, &admin));
         }
         return Ok(None);
     }
@@ -172,18 +190,37 @@ async fn run() -> Result<Option<Swap>, String> {
     println!("  File nhận được lưu tại:         {}", app.cfg.files_dir.display());
     let quit = Arc::new(Stop::default());
     #[cfg(windows)]
+    let ui = {
+        let seen = app.clone();
+        let peers = Arc::new(move |origin: &str| seen.peer_at(origin));
+        Arc::new(window::Ui::start(&app.cfg.data_dir, local_url(port, &app.admin), peers, open_ui))
+    };
+    #[cfg(windows)]
     {
-        let (name, url, quit) = (app.cfg.name.clone(), local_url(port, &app.admin), quit.clone());
-        std::thread::spawn(move || system::tray(&name, move || open_ui(&url), quit));
+        let (name, ui, quit) = (app.cfg.name.clone(), ui.clone(), quit.clone());
+        std::thread::spawn(move || system::tray(&name, move || ui.show(), quit));
     }
+    let show = || {
+        #[cfg(windows)]
+        ui.show();
+        #[cfg(not(windows))]
+        open_ui(&local_url(port, &app.admin));
+    };
 
     if args.open {
-        open_ui(&local_url(port, &app.admin));
+        show();
     }
+    let again = async {
+        loop {
+            app.show.notified().await;
+            show();
+        }
+    };
     let res = tokio::select! {
         r = ketnoi::serve(app.clone(), listener) => r.map_err(|e| e.to_string()),
         _ = tokio::signal::ctrl_c() => Ok(()),
         _ = quit.wait() => Ok(()),
+        _ = again => Ok(()),
         _ = app.restart.wait() => {
             // Để trả lời xong cho cửa sổ vừa bấm Cập nhật.
             tokio::time::sleep(Duration::from_millis(500)).await;
@@ -191,11 +228,18 @@ async fn run() -> Result<Option<Swap>, String> {
         }
     };
     app.save();
+    // Cập nhật xong thì mở lại cửa sổ nếu nó đang mở.
+    #[cfg(windows)]
+    let reopen = ui.is_open();
+    #[cfg(not(windows))]
+    let reopen = false;
+    #[cfg(windows)]
+    ui.close_all();
     let _ = std::fs::remove_file(&runtime);
     system::remove_tray();
     res?;
     let new = app.ready.lock().unwrap_or_else(|e| e.into_inner()).take();
-    Ok(new.map(|new| Swap { exe, new, runtime }))
+    Ok(new.map(|new| Swap { exe, new, runtime, reopen }))
 }
 
 fn main() {
@@ -207,9 +251,10 @@ fn main() {
     });
     let done = done.and_then(|swap| {
         let Some(s) = swap else { return Ok(()) };
-        // Cửa sổ đang mở tự nối lại nên không mở thêm cái mới.
         let mut args: Vec<String> = std::env::args().skip(1).filter(|a| a != "--hidden" && a != "--no-open").collect();
-        args.push("--hidden".into());
+        if !s.reopen {
+            args.push("--hidden".into());
+        }
         update::swap(&s.exe, &s.new, &args, || running_instance(&s.runtime).is_some())
     });
     if let Err(e) = done {

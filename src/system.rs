@@ -309,3 +309,12 @@ mod win {
         }
     }
 }
+
+/// Cho bản Wool-Fi đang chạy được đưa cửa sổ của nó lên trước.
+pub fn allow_foreground() {
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY};
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+    }
+}

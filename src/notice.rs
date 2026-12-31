@@ -116,7 +116,7 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 let dc = BeginPaint(h, &mut ps);
                 let mut r = RECT::default();
                 let _ = GetClientRect(h, &mut r);
-                let bg = CreateSolidBrush(COLORREF(if saying() == Some(Say::Called) { 0x001A4FC4 } else { 0x00506B0B }));
+                let bg = CreateSolidBrush(COLORREF(if saying() == Some(Say::Called) { 0x001A4FC4 } else { 0x006B4516 }));
                 FillRect(dc, &r, bg);
                 let _ = DeleteObject(bg.into());
                 SetBkMode(dc, TRANSPARENT);
@@ -127,7 +127,7 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 );
                 let old = SelectObject(dc, font.into());
                 let side = RECT { left: r.right - ping_width(r.right), ..r };
-                let bg = CreateSolidBrush(COLORREF(0x00324A0A));
+                let bg = CreateSolidBrush(COLORREF(0x004A2E0E));
                 FillRect(dc, &side, bg);
                 let _ = DeleteObject(bg.into());
                 let center = DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX;

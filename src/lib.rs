@@ -19,6 +19,8 @@ pub mod system;
 mod tailnet;
 pub mod update;
 pub mod util;
+#[cfg(windows)]
+pub mod window;
 
 use axum::serve::ListenerExt;
 use serde::{Deserialize, Serialize};
@@ -44,6 +46,8 @@ pub async fn serve(app: Arc<App>, listener: TcpListener) -> std::io::Result<()> 
             let app = bg.clone();
             let _ = tokio::task::spawn_blocking(move || {
                 app.refresh_network();
+                #[cfg(debug_assertions)]
+                fake_peers(&app);
                 app.save();
                 if app.awake() {
                     system::keep_awake();
@@ -90,6 +94,17 @@ pub async fn serve(app: Arc<App>, listener: TcpListener) -> std::io::Result<()> 
         server::router(app).into_make_service_with_connect_info::<SocketAddr>(),
     )
     .await
+}
+
+/// Bản debug: khai máy khác bằng tay để thử giao diện, ví dụ WOOLFI_PEERS=May-2=127.0.0.1:47970
+#[cfg(debug_assertions)]
+fn fake_peers(app: &App) {
+    for p in std::env::var("WOOLFI_PEERS").unwrap_or_default().split(',') {
+        let Some((name, at)) = p.split_once('=') else { continue };
+        if let Ok(at) = at.parse::<SocketAddr>() {
+            app.saw_peer(name.into(), name.into(), at.ip(), at.port(), vec![]);
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]

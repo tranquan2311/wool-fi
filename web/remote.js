@@ -6,7 +6,26 @@ const R = { x: 0.5, y: 0.5, zoom: 1, live: false, movedAt: 0, mon: 0, mons: 1, t
 
 // ---------- Kết nối ----------
 let ws, tries = 0, over = false;
-function send(o) { if (ws && ws.readyState === 1 && R.live) ws.send(JSON.stringify(o)); }
+function send(o) {
+  if (!ws || ws.readyState !== 1 || !R.live) return;
+  ws.send(JSON.stringify(o));
+  const need = 'mbw'.includes(o.t) ? 'mouse' : ['k', 's', 'paste'].includes(o.t) ? 'keys' : '';
+  if (R.busy && R.perm?.[need]) $('busy').hidden = false;
+}
+// Người ở máy đó vừa bật hoặc tắt quyền.
+const PERMS = { mouse: 'dùng chuột', keys: 'gõ phím', clip: 'chép và dán', files: 'gửi file', sound: 'nghe âm thanh' };
+function onPerm(m) {
+  const off = Object.keys(PERMS).filter(k => !m[k]), was = R.perm;
+  R.perm = m;
+  $('sound').hidden = !m.sound;
+  $('send-file').hidden = !m.files;
+  $('send-dir').hidden = !m.files || !canPickFolder;
+  $('show-kbd').hidden = $('menu-kbd').hidden = $('show-keys').hidden = !m.keys;
+  if (!m.keys) { $('keys').hidden = true; $('show-keys').setAttribute('aria-expanded', 'false'); kbd.blur(); if (R.osk) showOsk(false); }
+  if (off.length) tip(off.length === 5 ? 'Bạn chỉ được xem máy này.' : 'Máy đó không cho ' + off.map(k => PERMS[k]).join(', ') + '.', 6000);
+  else if (was && Object.keys(PERMS).some(k => !was[k])) tip('Máy đó đã bật lại đủ quyền.');
+}
+function onBusy(on) { R.busy = on; if (!on) $('busy').hidden = true; }
 function cover(msg, again) {
   $('cover').hidden = msg === null;
   if (msg !== null) $('cover-text').textContent = msg;
@@ -17,6 +36,7 @@ function finish(msg) { over = true; R.live = false; cover(msg, true); }
 function connect() {
   over = false;
   R.locked = false;
+  onBusy(false);
   const s = ws = new WebSocket(wsUrl('/api/remote'));
   s.binaryType = 'arraybuffer';
   let chain = Promise.resolve();
@@ -37,15 +57,18 @@ function connect() {
       $('monitor').hidden = R.mons < 2;
       $('monitor').textContent = `Màn hình ${m.mon + 1}/${R.mons}`;
       if (first && $('mode').getAttribute('aria-pressed') === 'true') send({ t: 'mode', fast: true });
-      if (first && R.sound) send({ t: 'audio', on: true });
+      if (first) { heard = false; syncSound(); }
       if (first && R.touch) tip('Vuốt để di chuột, chạm để bấm, giữ để kéo. Hai ngón: chạm là chuột phải, vuốt để cuộn, chụm để phóng to.', 6000);
       stage.focus();
     }
     else if (m.t === 'lock') { R.locked = m.on; cover(m.on ? 'Máy đó đang khoá hoặc đang hiện hộp thoại quản trị (UAC). Màn hình sẽ tự hiện lại sau khi xong.' : null); }
     else if (m.t === 'cur') {
-      if (performance.now() - R.movedAt > 400) { R.x = m.x; R.y = m.y; layout(); }
+      if (R.busy || performance.now() - R.movedAt > 400) { R.x = m.x; R.y = m.y; layout(); }
     }
     else if (m.t === 'clip') onClip(m.s);
+    else if (m.t === 'perm') onPerm(m);
+    else if (m.t === 'busy') onBusy(m.on);
+    else if (m.t === 'nosound') tip('Máy đó chưa có loa hoặc tai nghe nên không có tiếng.', 5000);
   };
   s.onclose = async () => {
     if (ws !== s || over) return;
@@ -105,7 +128,25 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => {
 });
 
 // ---------- Âm thanh ----------
-let AC = null, playAt = 0, late = false, lead = 0.08;
+// Mặc định bật. Trình duyệt chỉ cho phát tiếng sau khi người dùng chạm hoặc gõ phím trong trang,
+// nên tiếng bắt đầu từ lần chạm đầu tiên.
+let AC = null, playAt = 0, late = false, lead = 0.08, heard = false;
+R.sound = localStorage.getItem('sound') !== 'off';
+$('sound').setAttribute('aria-pressed', String(R.sound));
+function syncSound() {
+  const on = R.sound && AC?.state === 'running';
+  if (on !== heard && R.live) { heard = on; send({ t: 'audio', on }); }
+}
+function startSound() {
+  if (!R.sound || AC?.state === 'running') return;
+  // iPhone: để có tiếng cả khi đang gạt nút im lặng.
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  if (!AC) {
+    AC = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
+    AC.onstatechange = syncSound;
+  }
+  AC.resume().then(syncSound, () => {});
+}
 function playSound(buf) {
   if (!R.sound || AC?.state !== 'running') return;
   const pcm = new Int16Array(buf, 4), n = pcm.length >> 1, now = AC.currentTime;
@@ -128,16 +169,12 @@ function playSound(buf) {
 $('sound').onclick = () => {
   R.sound = !R.sound;
   $('sound').setAttribute('aria-pressed', String(R.sound));
-  if (R.sound) {
-    // iPhone: để có tiếng cả khi đang gạt nút im lặng.
-    if (navigator.audioSession) navigator.audioSession.type = 'playback';
-    AC ??= new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
-    AC.resume();
-  }
-  send({ t: 'audio', on: R.sound });
+  localStorage.setItem('sound', R.sound ? 'on' : 'off');
+  startSound();
+  syncSound();
 };
 // Cuộc gọi hay ứng dụng khác có thể làm iPhone tạm ngưng tiếng; chạm lại là tiếp tục.
-addEventListener('pointerup', () => { if (R.sound && AC && AC.state !== 'running') AC.resume(); });
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(ev, startSound, true);
 
 // ---------- Gửi file sang máy đang điều khiển ----------
 const jobs = [];

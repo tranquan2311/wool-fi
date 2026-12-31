@@ -3,6 +3,8 @@ mod audio;
 #[cfg(windows)]
 mod input;
 #[cfg(windows)]
+mod local;
+#[cfg(windows)]
 mod notice;
 pub mod remote;
 #[cfg(windows)]

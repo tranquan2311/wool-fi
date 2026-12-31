@@ -59,9 +59,11 @@ input, textarea, select { width: 100%; padding: 10px 12px; border: 1px solid var
 #tail-line:empty { display: none; }
 .away { display: block; margin: 0 16px; padding: 8px 0; color: var(--accent); font-size: 14px; text-align: center; }
 .controlled { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 16px 12px; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--badge); color: #2b2000; font-size: 14px; }
-.controlled span { overflow-wrap: anywhere; }
+.controlled span { flex: 1; overflow-wrap: anywhere; }
 .controlled button { background: #fff; color: #2b2000; flex: none; }
 .chat-head > div { flex: 1; min-width: 0; }
+.perms { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; margin: 0; padding: 4px 24px; border: 0; border-bottom: 1px solid var(--line); }
+.perms legend { float: left; width: 100%; padding: 6px 0 0; font-size: 14px; color: var(--muted); }
 .auto { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
 .auto input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
 .convs { padding: 8px; display: grid; gap: 2px; }
@@ -134,6 +136,7 @@ dialog form { display: grid; gap: 16px; }
   .side-foot { padding: 0 16px 4px; margin: 0; display: flex; gap: 20px; }
   .chat-head { padding: 8px 16px; }
   .chat-head h1 { display: none; }
+  .perms { padding: 2px 16px; }
   .list { padding: 14px 16px; }
   .composer { padding-left: 12px; padding-right: 12px; gap: 8px; }
   .composer button { padding: 0 12px; }

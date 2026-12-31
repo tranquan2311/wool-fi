@@ -38,6 +38,7 @@ body.rot { position: fixed; left: 0; top: 0; width: var(--vh, 100dvh); height: 1
 .osk .space { flex-grow: 5; }
 .rot .menu { right: calc(8px + env(safe-area-inset-bottom)); }
 .tip { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); background: #e8efea; color: #16231d; border-radius: 9px; padding: 9px 16px; max-width: calc(100vw - 32px); }
+.busy { top: 12px; bottom: auto; width: max-content; pointer-events: none; }
 .xfer { top: 12px; bottom: auto; display: flex; align-items: center; gap: 12px; width: max-content; font-variant-numeric: tabular-nums; }
 .xfer span { overflow-wrap: anywhere; }
 .xfer button { background: none; border-color: #9db0a5; }

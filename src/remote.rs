@@ -36,6 +36,14 @@ pub fn ask(_: &str) -> bool {
 #[cfg(windows)]
 pub use crate::notice::ask;
 
+/// Người ngồi trước máy vừa chạm vào chuột hoặc phím.
+pub fn host_present() -> bool {
+    #[cfg(windows)]
+    return crate::local::present();
+    #[cfg(not(windows))]
+    true
+}
+
 #[cfg(not(windows))]
 pub async fn session(_: Arc<App>, _: Device, mut ws: WebSocket) {
     let msg = r#"{"t":"deny","msg":"Máy này chưa hỗ trợ điều khiển từ xa"}"#;
@@ -43,13 +51,14 @@ pub async fn session(_: Arc<App>, _: Device, mut ws: WebSocket) {
 }
 
 #[cfg(windows)]
-pub use win::session;
+pub use win::{session, Shared};
 
 #[cfg(windows)]
 mod win {
     use super::*;
     use crate::input::Injector;
     use crate::screen::{self, Capturer, Grab, Monitor};
+    use crate::state::Perms;
     use axum::extract::ws::Message;
     use futures_util::{SinkExt, StreamExt};
     use rayon::prelude::*;
@@ -94,7 +103,8 @@ mod win {
         Frame(Vec<u8>),
     }
 
-    type Shared = Arc<Mutex<Option<Monitor>>>;
+    /// Màn hình bên điều khiển đang xem.
+    pub type Shared = Arc<Mutex<Option<Monitor>>>;
 
     fn text(v: serde_json::Value) -> Message {
         Message::Text(v.to_string().into())
@@ -117,7 +127,7 @@ mod win {
     }
 
     pub async fn session(app: Arc<App>, dev: Device, mut ws: WebSocket) {
-        let (id, stop, allowed) = match app.remote_begin(&dev.id) {
+        let (id, stop, allowed, perms) = match app.remote_begin(&dev.id) {
             Ok(v) => v,
             Err(msg) => {
                 let _ = ws.send(text(json!({"t": "deny", "msg": msg}))).await;
@@ -159,23 +169,34 @@ mod win {
         {
             let stop = stop.clone();
             let out = out_tx.clone();
-            std::thread::spawn(move || input(in_rx, out, &stop, shared));
+            let (shared, perms) = (shared.clone(), perms.clone());
+            std::thread::spawn(move || input(in_rx, out, &stop, shared, perms));
+        }
+        {
+            let stop = stop.clone();
+            std::thread::spawn(move || crate::local::watch(&stop));
         }
         let sound = Arc::new(AtomicBool::new(false));
         {
             let (out, stop, sound) = (out_tx.clone(), stop.clone(), sound.clone());
             std::thread::spawn(move || {
-                crate::audio::run(&stop, &sound, |pcm| {
+                let pcm = |pcm: Vec<u8>| {
+                    if !perms.lock().unwrap().sound {
+                        return;
+                    }
                     // Chiều rộng 0 đánh dấu gói âm thanh. Mạng nghẽn thì bỏ gói, không chờ.
                     let mut m = vec![0u8; 4];
                     m.extend_from_slice(&pcm);
                     let _ = out.try_send(Out::Frame(m));
+                };
+                crate::audio::run(&stop, &sound, pcm, || {
+                    let _ = out.try_send(Out::Text(json!({"t": "nosound"}).to_string()));
                 })
             });
         }
         if app.cfg.banner {
             let (name, stop) = (dev.name.clone(), stop.clone());
-            std::thread::spawn(move || crate::notice::banner(&name, stop));
+            std::thread::spawn(move || crate::notice::banner(&name, stop, shared));
         }
 
         drop(out_tx);
@@ -236,19 +257,42 @@ mod win {
 
     // ---------- Chuột, phím, clipboard ----------
 
-    fn input(rx: std_mpsc::Receiver<In>, out: mpsc::Sender<Out>, stop: &Stop, shared: Shared) {
+    fn input(rx: std_mpsc::Receiver<In>, out: mpsc::Sender<Out>, stop: &Stop, shared: Shared, perms: Arc<Mutex<Perms>>) {
         screen::use_real_pixels();
         let mut inj = Injector::default();
         let seq = || clipboard_win::raw::seq_num();
         let mut last_seq = seq();
         let mut checked = Instant::now();
+        let (mut told_perms, mut told_busy) = (None, false);
+        let (mut had, mut was_busy) = (*perms.lock().unwrap(), false);
         while !stop.is_set() {
-            let msg = match rx.recv_timeout(Duration::from_millis(150)) {
+            let msg = match rx.recv_timeout(Duration::from_millis(50)) {
                 Ok(m) => Some(m),
                 Err(std_mpsc::RecvTimeoutError::Timeout) => None,
                 Err(_) => break,
             };
+            let p = *perms.lock().unwrap();
+            let busy = crate::local::busy();
+            // Máy chính vừa dùng lại, hoặc quyền vừa đổi: nhả hết phím và nút bên kia đang giữ.
+            if (busy && !was_busy) || p != had {
+                inj.release_all();
+            }
+            (had, was_busy) = (p, busy);
+            if told_perms != Some(p) {
+                let mut v = json!(p);
+                v["t"] = "perm".into();
+                if out.try_send(Out::Text(v.to_string())).is_ok() {
+                    told_perms = Some(p);
+                }
+            }
+            if told_busy != busy && out.try_send(Out::Text(json!({"t": "busy", "on": busy}).to_string())).is_ok() {
+                told_busy = busy;
+            }
+            let (mouse, keys) = (p.mouse && !busy, p.keys && !busy);
             match msg {
+                Some(In::M { .. } | In::B { .. } | In::W { .. }) if !mouse => {}
+                Some(In::K { .. } | In::S { .. }) if !keys => {}
+                Some(In::Paste { .. }) if !(keys && p.clip) => {}
                 Some(In::M { x, y }) => {
                     if let Some(m) = shared.lock().unwrap().as_ref() {
                         inj.move_to(m, x, y);
@@ -278,6 +322,9 @@ mod win {
                 let now = seq();
                 if now != last_seq {
                     last_seq = now;
+                    if !p.clip {
+                        continue;
+                    }
                     if let Ok(s) = clipboard_win::get_clipboard_string() {
                         if !s.is_empty() && s.len() <= CLIP_LIMIT {
                             let _ = out.try_send(Out::Text(json!({"t": "clip", "s": s}).to_string()));

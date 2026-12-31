@@ -1,10 +1,12 @@
 //! Hộp hỏi cho phép và nhãn "đang bị điều khiển" luôn nổi trên màn hình.
-use crate::remote::Stop;
+use crate::remote::{Shared, Stop};
+use crate::screen;
 use std::sync::Arc;
 use windows::core::{s, w, PCWSTR};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 fn wide(s: &str) -> Vec<u16> {
@@ -36,8 +38,37 @@ pub fn ask(name: &str) -> bool {
 }
 
 struct Data {
+    name: String,
     text: Vec<u16>,
     stop: Arc<Stop>,
+    /// Màn hình bên điều khiển đang xem; nhãn chạy theo màn hình đó.
+    shown: Shared,
+    place: (i32, i32, i32, i32),
+}
+
+impl Data {
+    /// Tính lại chữ và chỗ đặt nhãn (x, y, rộng, cao). Trả về true nếu có thay đổi.
+    unsafe fn update(&mut self) -> bool {
+        let mons = screen::monitors();
+        let seen = self.shown.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let i = seen.and_then(|s| mons.iter().position(|m| *m == s)).unwrap_or(0);
+        let Some(m) = mons.get(i) else { return false };
+        let what = if mons.len() > 1 { format!("đang xem màn hình {}", i + 1) } else { "đang điều khiển".into() };
+        let text = wide(&format!("{} {what}. Bấm để ngắt", self.name));
+        let h = MonitorFromPoint(POINT { x: m.x + m.w / 2, y: m.y + m.h / 2 }, MONITOR_DEFAULTTONEAREST);
+        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if !GetMonitorInfoW(h, &mut info).as_bool() {
+            return false;
+        }
+        let (mut dpi, mut y) = (96, 96);
+        let _ = GetDpiForMonitor(h, MDT_EFFECTIVE_DPI, &mut dpi, &mut y);
+        let (area, dpi) = (info.rcWork, dpi.max(96) as i32);
+        let (w, h) = (420 * dpi / 96, 34 * dpi / 96);
+        let place = (area.right - w - 12, area.bottom - h - 12, w, h);
+        let changed = place != self.place || text != self.text;
+        (self.place, self.text) = (place, text);
+        changed
+    }
 }
 
 unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -81,8 +112,12 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                     let _ = DestroyWindow(h);
                 } else {
                     // Cửa sổ luôn-nổi khác có thể che mất nhãn, nên đưa nó lên lại.
-                    let keep = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
-                    let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, keep);
+                    let changed = (*data).update();
+                    let (x, y, w, t) = (*data).place;
+                    let _ = SetWindowPos(h, Some(HWND_TOPMOST), x, y, w, t, SWP_NOACTIVATE);
+                    if changed {
+                        let _ = InvalidateRect(Some(h), None, true);
+                    }
                 }
                 return LRESULT(0);
             }
@@ -97,8 +132,8 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
 }
 
 /// Hiện nhãn cho tới khi phiên kết thúc; bấm vào nhãn là ngắt. Chạy trên luồng riêng.
-pub fn banner(name: &str, stop: Arc<Stop>) {
-    crate::screen::use_real_pixels();
+pub fn banner(name: &str, stop: Arc<Stop>, shown: Shared) {
+    screen::use_real_pixels();
     unsafe {
         let Ok(module) = GetModuleHandleW(None) else { return };
         let class = WNDCLASSW {
@@ -109,23 +144,17 @@ pub fn banner(name: &str, stop: Arc<Stop>) {
             ..Default::default()
         };
         RegisterClassW(&class);
-        let mut area = RECT::default();
-        let _ = SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(&mut area as *mut _ as _), Default::default());
-        let dc = GetDC(None);
-        let dpi = GetDeviceCaps(Some(dc), LOGPIXELSX).max(96);
-        ReleaseDC(None, dc);
-        let (w, h) = (400 * dpi / 96, 34 * dpi / 96);
-        let data = Box::into_raw(Box::new(Data {
-            text: wide(&format!("{name} đang điều khiển. Bấm để ngắt")),
-            stop,
-        }));
+        let mut data = Data { name: name.into(), text: wide(""), stop, shown, place: (0, 0, 420, 34) };
+        data.update();
+        let (x, y, w, h) = data.place;
+        let data = Box::into_raw(Box::new(data));
         if let Ok(hwnd) = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             w!("Wool-FiBanner"),
             w!("Wool-Fi"),
             WS_POPUP,
-            area.right - w - 12,
-            area.bottom - h - 12,
+            x,
+            y,
             w,
             h,
             None,

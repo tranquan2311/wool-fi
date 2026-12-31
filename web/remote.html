@@ -44,7 +44,7 @@
   <button id="rotate" aria-pressed="false" hidden>Xoay ngang</button>
   <button id="show-kbd">Bàn phím</button>
   <button id="show-keys" aria-expanded="false">Phím tắt</button>
-  <button id="sound" aria-pressed="false">Âm thanh</button>
+  <button id="sound" aria-pressed="true">Âm thanh</button>
   <button id="send-file">Gửi file</button>
   <button id="send-dir" hidden>Gửi thư mục</button>
   <button id="monitor" hidden></button>
@@ -68,6 +68,7 @@
 <input type="file" id="file" multiple hidden>
 <input type="file" id="dir" webkitdirectory hidden>
 <div id="xfer" class="tip xfer" role="status" hidden><span id="xfer-text"></span><button id="xfer-btn"></button></div>
+<div id="busy" class="tip busy" role="status" hidden>Máy đó đang có người dùng. Chờ họ dừng tay 1 giây.</div>
 <div id="tip" class="tip" role="status" hidden></div>
 <button id="clip" class="tip clip" hidden>Sao chép về thiết bị này</button>
 <script src="/common.js"></script>

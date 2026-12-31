@@ -1,4 +1,4 @@
-use crate::state::{App, Device, PairError, Upload};
+use crate::state::{App, Device, PairError, PermsChange, Upload};
 use crate::util::*;
 use axum::body::Body;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
@@ -66,6 +66,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/remote.css", get(|| asset("text/css; charset=utf-8", include_str!("../web/remote.css"))))
         .route("/api/remote", get(remote_ws).delete(remote_stop))
         .route("/api/device/{id}/control", post(set_control))
+        .route("/api/device/{id}/perms", post(set_perms))
         .route("/api/me", get(me).post(rename))
         .route("/api/pair", post(pair))
         .route("/api/ws", get(ws))
@@ -367,7 +368,7 @@ async fn open_folder(
 ) -> Res {
     let d = auth(&app, &headers)?;
     // Đang điều khiển máy này thì đằng nào cũng tự mở được.
-    if !(d.host && addr.ip().is_loopback()) && !app.controlling(&d.id) {
+    if !(d.host && addr.ip().is_loopback()) && !(d.perms.mouse && app.controlling(&d.id)) {
         return err(StatusCode::FORBIDDEN, "Chỉ mở được thư mục khi đang điều khiển máy đó");
     }
     let prog = if cfg!(windows) {
@@ -456,6 +457,19 @@ async fn set_control(
     ok()
 }
 
+async fn set_perms(
+    State(app): S,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(r): Json<PermsChange>,
+) -> Res {
+    auth_host(&app, &headers)?;
+    match app.set_perms(&id, r) {
+        Ok(()) => ok(),
+        Err(msg) => err(StatusCode::FORBIDDEN, msg),
+    }
+}
+
 // ---------- Tin nhắn ----------
 
 #[derive(Deserialize)]
@@ -512,8 +526,16 @@ struct UploadReq {
     mime: String,
 }
 
+fn may_send(d: &Device) -> Res<()> {
+    if !d.host && !d.perms.files {
+        return err(StatusCode::FORBIDDEN, "Máy đó đang tắt quyền gửi file của thiết bị này");
+    }
+    Ok(())
+}
+
 async fn upload_start(State(app): S, headers: HeaderMap, Json(r): Json<UploadReq>) -> Res {
     let d = auth(&app, &headers)?;
+    may_send(&d)?;
     check_target(&app, &r.cid, &r.to)?;
     // Hỏi lại cùng một cid thì trả về lần gửi đang dở.
     {
@@ -582,6 +604,7 @@ async fn upload_chunk(
     body: Body,
 ) -> Res {
     let d = auth(&app, &headers)?;
+    may_send(&d)?;
     let up = find_upload(&app, &id, &d.id)?;
     if up.done.load(Ordering::SeqCst) {
         return Ok(Json(status_json(&id, &up)));

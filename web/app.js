@@ -248,6 +248,7 @@ function openConv(id) {
   delete S.unread[id];
   renderConvs(); renderList();
 }
+const permBoxes = document.querySelectorAll('[data-perm]');
 function renderConvs() {
   const online = others().filter(d => d.online).length;
   const row = (id, name, sub, dot) => el('button', { class: 'conv', 'aria-current': String(S.conv === id), onclick: () => openConv(id) },
@@ -269,6 +270,8 @@ function renderConvs() {
     : d.online ? 'Chỉ gửi riêng cho thiết bị này' : 'Đang ngoại tuyến, sẽ nhận được khi kết nối lại';
   $('kick').hidden = $('auto').hidden = !(S.host && d);
   $('auto-box').checked = !!d?.control;
+  $('perms').hidden = !(S.host && d && S.hub?.settings);
+  for (const b of permBoxes) b.checked = !!d?.perms?.[b.dataset.perm];
 }
 function renderHub() {
   $('connect').hidden = $('toggle-connect').hidden = $('folder').hidden = !S.hub;
@@ -342,6 +345,11 @@ $('auto-box').onchange = async e => {
   if (allow && !await ask('Cho ' + d.name + ' điều khiển máy này bất cứ lúc nào, kể cả khi không có ai ngồi trước máy?', 'Cho phép')) return;
   act(api('POST', '/api/device/' + d.id + '/control', { allow }));
 };
+for (const b of permBoxes) b.onchange = async () => {
+  if (S.conv !== ALL) await act(api('POST', '/api/device/' + S.conv + '/perms', { [b.dataset.perm]: b.checked }));
+  renderConvs();
+};
+$('show-perms').onclick = () => { if (S.hub.controller_id) openConv(S.hub.controller_id); };
 $('new-pin').onclick = () => act(api('POST', '/api/pin'));
 $('pw-set').onclick = async () => {
   // Chuẩn hoá để chữ có dấu gõ trên iPhone và Windows giống hệt nhau.

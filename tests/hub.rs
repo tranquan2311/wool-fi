@@ -338,7 +338,7 @@ async fn remote_text(ws: &mut Ws) -> Value {
         loop {
             if let Message::Text(t) = ws.next().await.expect("đóng").unwrap() {
                 let v: Value = serde_json::from_str(&t).unwrap();
-                if v["t"] != "cur" {
+                if !matches!(v["t"].as_str(), Some("cur" | "perm" | "busy")) {
                     return v;
                 }
             }
@@ -388,6 +388,58 @@ async fn dieu_khien_phai_duoc_phep() {
     assert_eq!(host.req("DELETE", dev).send().await.unwrap().status(), 200);
     assert_eq!(remote_text(&mut wa).await["t"], "end");
 }
+
+/// Đọc tới khi gặp gói quyền.
+#[cfg(windows)]
+async fn next_perm(ws: &mut Ws) -> Value {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            if let Message::Text(t) = ws.next().await.expect("đóng").unwrap() {
+                let v: Value = serde_json::from_str(&t).unwrap();
+                if v["t"] == "perm" {
+                    return v;
+                }
+            }
+        }
+    })
+    .await
+    .unwrap()
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn bat_tat_quyen_cua_thiet_bi() {
+    let h = hub().await;
+    let (host, a) = (h.host().await, h.phone("Duoc phep").await);
+    let (_aw, ia) = a.ws().await;
+    let path = format!("/api/device/{}/perms", ia["me"].as_str().unwrap());
+    let set = |d: &Dev, v: Value| d.req("POST", &path).json(&v).send();
+    assert_eq!(set(&a, json!({"files": true})).await.unwrap().status(), 403, "không tự cấp quyền được");
+
+    // Đổi trước khi vào, rồi đổi tiếp lúc đang điều khiển.
+    assert_eq!(set(&host, json!({"mouse": false})).await.unwrap().status(), 200);
+    let (mut w, _) = remote(&a).await;
+    let v = next_perm(&mut w).await;
+    assert_eq!((&v["mouse"], &v["keys"], &v["sound"]), (&json!(false), &json!(true), &json!(true)));
+    assert_eq!(a.req("POST", "/api/open-folder").send().await.unwrap().status(), 403);
+    assert_eq!(set(&host, json!({"keys": false, "files": false})).await.unwrap().status(), 200);
+    let v = next_perm(&mut w).await;
+    assert_eq!((&v["mouse"], &v["keys"], &v["files"]), (&json!(false), &json!(false), &json!(false)));
+
+    let body = json!({"cid": "1", "to": null, "name": "a.txt", "size": 3, "mime": ""});
+    let up = || a.req("POST", "/api/upload").json(&body).send();
+    assert_eq!(up().await.unwrap().status(), 403);
+    w.send(Message::Text(r#"{"t":"bye"}"#.into())).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert_eq!(set(&host, json!({"files": true})).await.unwrap().status(), 200);
+    assert_eq!(up().await.unwrap().status(), 200);
+
+    // Khởi động lại vẫn nhớ.
+    h.app.save();
+    let saved = std::fs::read_to_string(h.dir.join("data/state.json")).unwrap();
+    assert!(saved.contains(r#""mouse":false,"keys":false,"clip":true,"files":true"#), "{saved}");
+}
+
 #[cfg(windows)]
 #[tokio::test]
 async fn mat_khau_co_dinh() {

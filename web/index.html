@@ -44,7 +44,7 @@
       <button id="toggle-connect" class="small" hidden>Thêm thiết bị</button>
     </header>
 
-    <p id="controlled" class="controlled" hidden><span></span><button id="stop-remote" class="small">Ngắt</button></p>
+    <p id="controlled" class="controlled" hidden><span></span><button id="show-perms" class="small">Quyền</button><button id="stop-remote" class="small">Ngắt</button></p>
     <a id="control" class="control" href="/remote" hidden>Điều khiển máy này</a>
 
     <a id="away" class="away" hidden>Mở qua Tailscale để dùng cả khi ra ngoài</a>
@@ -85,6 +85,14 @@
       <label id="auto" class="auto" hidden><input type="checkbox" id="auto-box"> Điều khiển không cần hỏi</label>
       <button id="kick" class="small danger" hidden>Gỡ thiết bị</button>
     </header>
+    <fieldset id="perms" class="perms" hidden>
+      <legend>Khi điều khiển máy này, thiết bị được:</legend>
+      <label class="auto"><input type="checkbox" data-perm="mouse"> Di chuột, bấm nút</label>
+      <label class="auto"><input type="checkbox" data-perm="keys"> Gõ phím</label>
+      <label class="auto"><input type="checkbox" data-perm="clip"> Chép, dán chữ</label>
+      <label class="auto"><input type="checkbox" data-perm="files"> Gửi file</label>
+      <label class="auto"><input type="checkbox" data-perm="sound"> Nghe âm thanh</label>
+    </fieldset>
     <div id="list" class="list" tabindex="0" aria-label="Nội dung đã gửi" aria-live="polite"></div>
     <form id="composer" class="composer">
       <input type="file" id="file" multiple hidden>

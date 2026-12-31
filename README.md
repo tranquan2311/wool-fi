@@ -35,11 +35,15 @@ Máy được điều khiển phải chạy Windows và đang mở Wool-Fi. Máy
 1. Kết nối tới máy đó (quét QR hoặc nhập mã), rồi bấm **Điều khiển máy này**.
 2. Người ngồi trước máy bấm **Yes**. Muốn vào khi không có ai: trên máy đó chọn thiết bị và bật "Điều khiển không cần hỏi".
 3. Hoặc đặt **mật khẩu cố định** trong cửa sổ Wool-Fi (ít nhất 8 ký tự). Thiết bị nhập đúng thì vào thẳng, không cần bấm Yes; tích "Ghi nhớ" thì lần sau không phải nhập. Đổi hoặc xoá mật khẩu sẽ huỷ mọi ghi nhớ.
-4. Ngắt bất cứ lúc nào bằng nhãn xanh ở góc dưới phải của máy đang bị điều khiển.
+4. Ngắt bất cứ lúc nào bằng nhãn xanh ở góc dưới phải của máy đang bị điều khiển. Máy có nhiều màn hình thì nhãn nằm ở đúng màn hình bên kia đang xem.
+
+**Quyền của từng thiết bị**: trên máy bị điều khiển, chọn thiết bị trong cửa sổ Wool-Fi rồi bật hoặc tắt: di chuột và bấm nút, gõ phím, chép dán chữ, gửi file, nghe âm thanh. Đổi lúc đang điều khiển cũng có hiệu lực ngay; tắt hết thì bên kia chỉ xem. Khi đang bị điều khiển, chỉ người ngồi trước máy mới bật thêm quyền được.
+
+**Ưu tiên máy chính**: khi người ngồi trước máy đang dùng chuột hoặc phím, thao tác từ xa bị bỏ qua, tới khi họ dừng tay 1 giây.
 
 Trên điện thoại: vuốt để di chuột, chạm để bấm, giữ để kéo; hai ngón chạm là chuột phải, vuốt là cuộn, chụm là phóng to.
 iPhone: bấm **Toàn màn hình** để xoay ngang và ẩn thanh nút (dùng được cả khi khoá xoay), nút **Phím** mở bàn phím nằm ngang cùng hình. Bàn phím này gửi phím thật, nên gõ tiếng Việt bằng Unikey/EVKey trên máy tính. Muốn ẩn luôn thanh Safari: Chia sẻ > Thêm vào MH chính, rồi mở từ màn hình chính (lần đầu phải nhập mã lại).
-**Âm thanh**: bấm nút này để nghe tiếng của máy đó. **Gửi file**: đưa file sang máy đó ngay trong lúc điều khiển; trên máy tính có thể kéo thả file, thư mục hoặc dán bằng Ctrl+V.
+**Âm thanh**: tự bật sau lần chạm hoặc bấm đầu tiên vào màn hình; bấm nút này để tắt hoặc bật lại. **Gửi file**: đưa file sang máy đó ngay trong lúc điều khiển; trên máy tính có thể kéo thả file, thư mục hoặc dán bằng Ctrl+V.
 Trên máy tính: Ctrl+C / Ctrl+V dùng được qua lại giữa hai máy (chữ).
 
 Giới hạn: không thấy màn hình khoá và hộp thoại UAC; muốn điều khiển cửa sổ chạy quyền quản trị thì phải mở Wool-Fi bằng "Run as administrator". Không điều khiển được điện thoại.

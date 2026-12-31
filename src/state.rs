@@ -34,6 +34,38 @@ pub struct Config {
     pub banner: bool,
 }
 
+/// Những việc thiết bị được làm khi điều khiển máy này. Tắt hết thì chỉ còn xem.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Perms {
+    /// Di chuột, bấm, kéo, cuộn
+    pub mouse: bool,
+    /// Gõ phím
+    pub keys: bool,
+    /// Chép, dán chữ qua lại
+    pub clip: bool,
+    /// Gửi file sang máy này
+    pub files: bool,
+    /// Nghe âm thanh của máy này
+    pub sound: bool,
+}
+
+impl Default for Perms {
+    fn default() -> Self {
+        Perms { mouse: true, keys: true, clip: true, files: true, sound: true }
+    }
+}
+
+/// Chỉ những quyền cần đổi.
+#[derive(Deserialize)]
+pub struct PermsChange {
+    mouse: Option<bool>,
+    keys: Option<bool>,
+    clip: Option<bool>,
+    files: Option<bool>,
+    sound: Option<bool>,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Device {
     pub id: String,
@@ -48,6 +80,8 @@ pub struct Device {
     /// Quyền trên có được nhờ mật khẩu; đổi mật khẩu thì mất.
     #[serde(default)]
     pub by_password: bool,
+    #[serde(default)]
+    pub perms: Perms,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -124,6 +158,7 @@ struct Remote {
     device: String,
     granted: bool,
     stop: Arc<Stop>,
+    perms: Arc<Mutex<Perms>>,
 }
 
 struct Peer {
@@ -228,6 +263,7 @@ impl App {
                     last_seen: now_ms(),
                     control: false,
                     by_password: false,
+                    perms: Perms::default(),
                 },
             );
         }
@@ -365,6 +401,7 @@ impl App {
             last_seen: now_ms(),
             control: false,
             by_password: false,
+            perms: Perms::default(),
         };
         let (token, id) = (random_id(), dev.id.clone());
         i.tokens.insert(token.clone(), id.clone());
@@ -508,6 +545,39 @@ impl App {
         true
     }
 
+    /// Đổi quyền của một thiết bị, có hiệu lực ngay cả khi nó đang điều khiển.
+    pub fn set_perms(&self, id: &str, c: PermsChange) -> Result<(), &'static str> {
+        let mut i = self.lock();
+        let live = i.remote.as_ref().is_some_and(|r| r.granted && !r.stop.is_set());
+        let Some(d) = i.devices.iter_mut().find(|d| d.id == id && !d.host) else {
+            return Err("Không tìm thấy thiết bị");
+        };
+        let old = d.perms;
+        let new = Perms {
+            mouse: c.mouse.unwrap_or(old.mouse),
+            keys: c.keys.unwrap_or(old.keys),
+            clip: c.clip.unwrap_or(old.clip),
+            files: c.files.unwrap_or(old.files),
+            sound: c.sound.unwrap_or(old.sound),
+        };
+        let more = (new.mouse && !old.mouse)
+            || (new.keys && !old.keys)
+            || (new.clip && !old.clip)
+            || (new.files && !old.files)
+            || (new.sound && !old.sound);
+        // Bên điều khiển không được tự bấm vào cửa sổ này để lấy lại quyền.
+        if more && live && !crate::remote::host_present() {
+            return Err("Chỉ người ngồi trước máy mới bật thêm quyền được");
+        }
+        d.perms = new;
+        if let Some(r) = i.remote.as_ref().filter(|r| r.device == id) {
+            *r.perms.lock().unwrap_or_else(|e| e.into_inner()) = new;
+        }
+        self.mark();
+        self.push_devices(&mut i);
+        Ok(())
+    }
+
     /// Quyền vừa bị thu hồi thì phiên đang chạy cũng phải dừng.
     fn stop_revoked(i: &Inner) {
         if let Some(r) = &i.remote {
@@ -533,8 +603,9 @@ impl App {
         Self::allowed(&self.lock(), device)
     }
 
-    /// Giữ chỗ cho một phiên. Trả về (mã phiên, cờ dừng, đã được phép sẵn).
-    pub fn remote_begin(&self, device: &str) -> Result<(u64, Arc<Stop>, bool), &'static str> {
+    /// Giữ chỗ cho một phiên. Trả về (mã phiên, cờ dừng, đã được phép sẵn, quyền).
+    #[allow(clippy::type_complexity)]
+    pub fn remote_begin(&self, device: &str) -> Result<(u64, Arc<Stop>, bool, Arc<Mutex<Perms>>), &'static str> {
         let mut i = self.lock();
         let Some(dev) = i.devices.iter().find(|d| d.id == device).cloned() else {
             return Err("Thiết bị chưa được ghép nối");
@@ -561,8 +632,9 @@ impl App {
         i.resume = None;
         let (id, stop) = (i.next_conn, Arc::new(Stop::default()));
         i.next_conn += 1;
-        i.remote = Some(Remote { id, device: device.into(), granted: false, stop: stop.clone() });
-        Ok((id, stop, allowed))
+        let perms = Arc::new(Mutex::new(dev.perms));
+        i.remote = Some(Remote { id, device: device.into(), granted: false, stop: stop.clone(), perms: perms.clone() });
+        Ok((id, stop, allowed, perms))
     }
 
     pub fn remote_granted(&self, id: u64, device: &str) -> bool {
@@ -649,7 +721,7 @@ impl App {
             .map(|d| {
                 json!({
                     "id": d.id, "name": d.name, "kind": d.kind, "host": d.host,
-                    "last_seen": d.last_seen, "control": d.control,
+                    "last_seen": d.last_seen, "control": d.control, "perms": d.perms,
                     "online": i.conns.values().any(|c| c.device == d.id)
                         || i.remote.as_ref().is_some_and(|r| r.device == d.id),
                 })
@@ -734,6 +806,7 @@ impl App {
             "blocked": self.blocked.load(Ordering::SeqCst),
             "controller": i.remote.as_ref().filter(|r| r.granted)
                 .and_then(|r| i.devices.iter().find(|d| d.id == r.device)).map(|d| &d.name),
+            "controller_id": i.remote.as_ref().filter(|r| r.granted).map(|r| &r.device),
             "folder": self.cfg.files_dir.display().to_string(),
             "urls": i.addrs.iter().map(|ip| json!({
                 "ip": ip.to_string(), "url": format!("http://{ip}:{}", self.cfg.port),
